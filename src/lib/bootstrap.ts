@@ -95,6 +95,16 @@ export async function runBootstrap(opts: { log?: (msg: string) => void; resetAdm
     if (swapped) log(`✔ updated ${swapped} teams to the Season 3 clubs`);
   }
 
+  // 4c. one-time: early AI-photo attempts were all rejected (wrong output format) but still
+  //     counted toward the per-player cap. Give the allowance back to players who never got an image.
+  if (await once("ai-count-refund-v1")) {
+    const r = await Player.updateMany(
+      { aiGenerations: { $gt: 0 }, aiImage: { $exists: false }, cutoutBackup: { $exists: false } },
+      { $set: { aiGenerations: 0 } }
+    );
+    if (r.modifiedCount) log(`✔ reset AI photo allowance for ${r.modifiedCount} player(s)`);
+  }
+
   // 5. legacy registrations (cheap no-ops once migrated)
   const keeper = await Player.updateMany({ position: "Keeper" }, { $set: { position: "Goalkeeper" } });
   const status = await Player.updateMany({ status: { $exists: false } }, { $set: { status: "pending" } });

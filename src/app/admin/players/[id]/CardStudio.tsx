@@ -8,7 +8,7 @@ import AuctionCard, { type CardState } from "@/Components/cards/AuctionCard";
 import { AdminHeader } from "@/Components/admin/AdminShell";
 import { Field, Input, Panel, Select, SmallButton } from "@/Components/admin/fields";
 import { useToast } from "@/Components/ui/Toast";
-import { api, ApiError, readJson, statusMessage } from "@/lib/api-client";
+import { api, readJson, statusMessage } from "@/lib/api-client";
 import { cardFilename, cardToPng, downloadDataUrl } from "@/lib/cardExport";
 import { makeCutout, WARNING_TEXT } from "@/lib/photo/cutout";
 import { compressImage, extFor } from "@/lib/photo/compress";
@@ -64,8 +64,7 @@ export default function CardStudio({ initial }: { initial: AdminPlayer }) {
       setAiCount(r.aiGenerations);
       await prepareAi(r.aiImage);
     } catch (e) {
-      toast((e as Error).message, "error");
-      if (e instanceof ApiError && e.status === 502) setAiCount((n) => n + 1); // the paid call was attempted
+      toast((e as Error).message, "error"); // failed attempts don't use up the player's allowance
       setBusy(null);
     }
   }

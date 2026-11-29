@@ -54,7 +54,8 @@ export async function editImage(opts: { prompt: string; image: Buffer; mimeType:
         { type: "text", text: opts.prompt },
         { type: "image", mime_type: opts.mimeType, data: opts.image.toString("base64") },
       ],
-      response_format: { type: "image", mime_type: "image/png", aspect_ratio: opts.aspectRatio ?? "4:5", image_size: "2K" },
+      // The Interactions API only accepts image/jpeg here; the cut-out step adds transparency afterwards.
+      response_format: { type: "image", mime_type: "image/jpeg", aspect_ratio: opts.aspectRatio ?? "4:5", image_size: "2K" },
     }),
   });
   const json = await res.json().catch(() => null);

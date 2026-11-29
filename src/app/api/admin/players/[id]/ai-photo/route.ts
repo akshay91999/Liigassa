@@ -58,12 +58,18 @@ export const POST = withAuth(async (req: NextRequest, { params }: Ctx) => {
   if (bytes.length > MAX_SOURCE_BYTES) throw new HttpError(413, "The original photo is too large for AI editing");
   const mimeType = src.headers.get("content-type")?.split(";")[0] || "image/jpeg";
 
-  // Count the attempt before calling the paid API, so failures still count toward the cap.
-  await Player.updateOne({ _id: player._id }, { $inc: { aiGenerations: 1 } });
+  // Reserve a slot before the paid call (stops double-clicks exceeding the cap),
+  // and give it back if the AI service rejects the request — rejected requests produce no image.
+  const reserved = await Player.updateOne(
+    { _id: player._id, $or: [{ aiGenerations: { $lt: MAX_PER_PLAYER } }, { aiGenerations: { $exists: false } }] },
+    { $inc: { aiGenerations: 1 } }
+  );
+  if (!reserved.modifiedCount) throw new HttpError(429, `This player has used all ${MAX_PER_PLAYER} AI generations`);
   let out;
   try {
     out = await editImage({ prompt, image: bytes, mimeType, aspectRatio: "4:5" });
   } catch (e) {
+    await Player.updateOne({ _id: player._id, aiGenerations: { $gt: 0 } }, { $inc: { aiGenerations: -1 } });
     if (e instanceof GeminiError) throw new HttpError(502, e.message);
     throw e;
   }

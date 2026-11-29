@@ -72,3 +72,24 @@ describe("gemini response parsing", async () => {
     expect(p).toMatch(/royal blue/);
   });
 });
+
+describe("gemini request", async () => {
+  const { editImage } = await import("@/lib/ai/gemini");
+  it("asks for JPEG output (the only format the API accepts) and decodes the image", async () => {
+    process.env.GEMINI_API_KEY = "test-key";
+    let sent: Record<string, unknown> = {};
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = (async (_url: unknown, init?: { body?: string }) => {
+      sent = JSON.parse(init!.body!);
+      return new Response(JSON.stringify({ steps: [{ type: "model_output", content: [{ type: "image", data: Buffer.from("jpg").toString("base64"), mime_type: "image/jpeg" }] }] }), { status: 200 });
+    }) as typeof fetch;
+    try {
+      const out = await editImage({ prompt: "p", image: Buffer.from("x"), mimeType: "image/jpeg" });
+      expect((sent.response_format as { mime_type: string }).mime_type).toBe("image/jpeg");
+      expect(out.buffer.toString()).toBe("jpg");
+    } finally {
+      globalThis.fetch = realFetch;
+      delete process.env.GEMINI_API_KEY;
+    }
+  });
+});
