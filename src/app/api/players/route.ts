@@ -1,25 +1,33 @@
 import { NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
-import Player from "@/models/Player";
+import Player, { PUBLIC_STATUSES } from "@/models/Player";
+import { normalizePosition } from "@/lib/validation/player";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(request:Request) {
-
+/** Public player list: approved players only, no contact details. */
+export async function GET() {
   try {
     await connectDB();
-    const players = await Player.find().sort({ createdAt: -1 }).lean() as Record<string, unknown>[];
+    const players = await Player.find({ status: { $in: PUBLIC_STATUSES } })
+      .select("regNo fullname dob position place foot image cutout photoTransform status basePrice soldPrice teamId createdAt")
+      .sort({ createdAt: -1 })
+      .lean();
+
     const serialized = players.map((p) => ({
       _id: String(p._id),
+      regNo: p.regNo ?? null,
       fullname: p.fullname,
       dob: p.dob,
-      email: p.email,
-      phone: p.phone,
-      position: p.position,
+      position: normalizePosition(p.position),
       place: p.place,
-      image: p.image,
-      createdAt: p.createdAt,
-      updatedAt: p.updatedAt,
+      foot: p.foot ?? null,
+      image: p.cutout || p.image,
+      photoTransform: p.photoTransform ?? null,
+      status: p.status,
+      basePrice: p.basePrice ?? null,
+      soldPrice: p.soldPrice ?? null,
+      teamId: p.teamId ? String(p.teamId) : null,
     }));
     return NextResponse.json({ players: serialized }, { status: 200 });
   } catch (error) {
@@ -27,5 +35,3 @@ export async function GET(request:Request) {
     return NextResponse.json({ error: "Failed to load players" }, { status: 500 });
   }
 }
-
-

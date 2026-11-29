@@ -1,45 +1,46 @@
-import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import { fontVariables } from "./fonts";
 import Navbar from "@/Components/Navbar";
 import Footer from "@/Components/Footer";
+import { ToastProvider } from "@/Components/ui/Toast";
+import { PwaRegister } from "@/Components/NotifyButton";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
 
 export const metadata: Metadata = {
-  title: "Liigassa - Football League",
-  description: "Experience the ultimate football league with teams, players, and passion like never before. Liigassa Season 2 brings thrilling matches and unforgettable moments.",
+  metadataBase: new URL(SITE_URL),
+  title: {
+    default: "Red Star Liigassa · Anthoor Football League",
+    template: "%s · Liigassa",
+  },
+  description:
+    "Anthoor's own football league, organised by Red Star Thaliyil since 1978. Register, follow the live player auction, fixtures, standings and stats.",
   icons: {
-    icon: [
-      { url: "/Ligassalogopng.png", sizes: "32x32", type: "image/png" },
-      { url: "/Ligassalogopng.png", sizes: "16x16", type: "image/png" },
-    ],
-    shortcut: "/Ligassalogopng.png",
+    icon: "/Ligassalogopng.png",
     apple: "/Ligassalogopng.png",
+  },
+  openGraph: {
+    type: "website",
+    siteName: "Red Star Liigassa",
+    images: ["/Ligassalogopng.png"],
   },
 };
 
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+export const viewport: Viewport = {
+  themeColor: "#0b0b0b",
+};
+
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en">
-      <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased`}
-      >
-        <Navbar/>
-        {children}
-        <Footer/>
+    <html lang="en" className={fontVariables}>
+      <body className="min-h-screen bg-ink text-cream antialiased">
+        <ToastProvider>
+          <PwaRegister />
+          <Navbar />
+          <main>{children}</main>
+          <Footer />
+        </ToastProvider>
       </body>
     </html>
   );

@@ -1,57 +1,75 @@
-// components/Footer.tsx
-import React from "react";
-import { FaInstagram, FaFacebook } from "react-icons/fa";
-import LigassaLogo from "../../public/Ligassalogopng.png"; // adjust path to your logo
+"use client";
 
-const Footer: React.FC = () => {
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { FaInstagram, FaFacebook, FaWhatsapp } from "react-icons/fa";
+import { LiigassaLogo, CrestWatermark, BrushNet } from "./ui/Brand";
+import { NAV_LINKS } from "./Navbar";
+
+export default function Footer() {
+  const pathname = usePathname() ?? "/";
+  if (pathname.startsWith("/admin") || pathname.startsWith("/owner") || pathname.startsWith("/auction/tv")) return null;
+
   return (
-    <footer className="bg-gray-900 text-gray-200 py-4 px-20">
-      <div className="container mx-auto px-4 flex flex-col md:flex-row items-center justify-between">
-        
-        {/* Left: Logo */}
-        <div className="mb-4 md:mb-0">
-          <img
-            src={LigassaLogo.src}
-            alt="Ligassa Logo"
-            className="w-32"
-          />
-        </div>
+    <footer className="grain relative overflow-hidden border-t-4 border-crimson bg-ink-2 text-cream">
+      <CrestWatermark className="absolute -right-16 -bottom-24 w-[420px] rotate-[-12deg]" opacity={0.07} />
+      <BrushNet className="absolute -bottom-6 left-0 w-56 opacity-40" color="#3a3a3a" />
 
-        {/* Center: Description */}
-        <div className="text-center max-w-md md:max-w-lg mb-4 md:mb-0">
-          <p className="text-gray-400">
-            The last tournament was crowned by <span className="text-white font-semibold">United FC Anthoor</span>. 
-            Who will lift the trophy this time? Stay tuned for exciting updates!
+      <div className="relative mx-auto grid max-w-7xl gap-10 px-6 py-14 md:grid-cols-[1.4fr_1fr_1fr]">
+        <div>
+          <LiigassaLogo className="h-14 w-auto" />
+          <p className="mt-4 max-w-sm text-sm leading-relaxed text-cream/70">
+            Anthoor&apos;s own football league, organised by <span className="text-cream">Red Star Thaliyil</span> since
+            1978. Season 2 champions: <span className="text-gold">United FC Anthoor</span>.
           </p>
+          <div className="mt-5 flex gap-3">
+            {[
+              { Icon: FaInstagram, href: "https://www.instagram.com/", label: "Instagram" },
+              { Icon: FaFacebook, href: "https://www.facebook.com/", label: "Facebook" },
+              { Icon: FaWhatsapp, href: "https://wa.me/", label: "WhatsApp" },
+            ].map(({ Icon, href, label }) => (
+              <a
+                key={label}
+                href={href}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={label}
+                className="grid h-10 w-10 place-items-center border border-white/15 transition hover:border-gold hover:text-gold"
+              >
+                <Icon size={18} />
+              </a>
+            ))}
+          </div>
         </div>
 
-        {/* Right: Social Links */}
-        <div className="flex space-x-4">
-          <a
-            href="https://www.instagram.com/your_instagram_handle"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center hover:text-pink-500 transition-colors duration-300"
-          >
-            <FaInstagram size={24} />
-          </a>
-          <a
-            href="https://www.facebook.com/your_facebook_handle"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center hover:text-blue-500 transition-colors duration-300"
-          >
-            <FaFacebook size={24} />
-          </a>
+        <div>
+          <p className="font-cond text-xs tracking-[0.3em] text-gold uppercase">★ League</p>
+          <ul className="mt-4 space-y-2">
+            {NAV_LINKS.map((l) => (
+              <li key={l.href}>
+                <Link href={l.href} className="font-cond text-sm tracking-wider text-cream/70 uppercase hover:text-cream">
+                  {l.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div>
+          <p className="font-cond text-xs tracking-[0.3em] text-gold uppercase">★ Get involved</p>
+          <ul className="mt-4 space-y-2">
+            <li><Link href="/register" className="font-cond text-sm tracking-wider text-cream/70 uppercase hover:text-cream">Register as a player</Link></li>
+            <li><Link href="/auction" className="font-cond text-sm tracking-wider text-cream/70 uppercase hover:text-cream">Watch the auction</Link></li>
+            <li><Link href="/login" className="font-cond text-sm tracking-wider text-cream/70 uppercase hover:text-cream">Team owner login</Link></li>
+            <li><Link href="/about" className="font-cond text-sm tracking-wider text-cream/70 uppercase hover:text-cream">About Liigassa</Link></li>
+            <li><Link href="/standings" className="font-cond text-sm tracking-wider text-cream/70 uppercase hover:text-cream">League table</Link></li>
+          </ul>
         </div>
       </div>
 
-      {/* Bottom text */}
-      <div className="text-center mt-6 text-gray-500 text-sm">
-        &copy; {new Date().getFullYear()} Ligassa. All rights reserved.
+      <div className="relative border-t border-white/10 py-4 text-center font-cond text-xs tracking-[0.2em] text-cream/50 uppercase">
+        © {new Date().getFullYear()} Red Star Liigassa · Red Star Thaliyil
       </div>
     </footer>
   );
-};
-
-export default Footer;
+}

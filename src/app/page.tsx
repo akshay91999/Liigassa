@@ -1,19 +1,15 @@
-import HomePage from "./Sections/HomePage";
-import AboutPage from "./about/page";
-import TeamsPage from "./teams/page";
-import PlayersPage from "./players/page";
-import PreviousSeasons from "./previousseason/page";
+import { getHomeData } from "@/lib/public/data";
+import HomeView from "@/Components/home/HomeView";
 
-export default function Home() {
-  return (
-    // <div className="font-sans grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20">
-       <div>
-        <HomePage/>
-        <AboutPage/>
-        <TeamsPage/>
-        <PreviousSeasons/>
-        {/* <PlayersPage/> */}
-       </div>
-    // </div>
-  );
+export const revalidate = 60;
+
+export default async function Home() {
+  let data: Awaited<ReturnType<typeof getHomeData>> | null = null;
+  try {
+    data = await getHomeData();
+  } catch (e) {
+    // DB unreachable (e.g. at build time): render the static shell; ISR fills it in.
+    console.error("home data unavailable", (e as Error).message);
+  }
+  return <HomeView data={data} />;
 }

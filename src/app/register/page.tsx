@@ -1,205 +1,289 @@
 "use client";
-import { useState, ChangeEvent, FormEvent } from "react";
-import Image from "next/image";
 
-export default function PlayerRegister() {
-  const [formData, setFormData] = useState({
-    fullname: "",
-    dob: "",
-    email: "",
-    phone: "",
-    position: "",
-    place: "",
-  });
+import { useEffect, useMemo, useState, type ChangeEvent, type ReactNode } from "react";
+import Link from "next/link";
+import { AnimatePresence, motion } from "framer-motion";
+import { Camera, Check, ChevronLeft, ChevronRight, Loader2, TriangleAlert } from "lucide-react";
+import AuctionCard from "@/Components/cards/AuctionCard";
+import TornTitle from "@/Components/ui/TornTitle";
+import { Button } from "@/Components/ui/primitives";
+import { CrestWatermark } from "@/Components/ui/Brand";
+import { useToast } from "@/Components/ui/Toast";
+import { POSITION_THEMES } from "@/lib/positions";
+import { IMAGE_TYPES, MAX_IMAGE_BYTES, playerRegistrationSchema } from "@/lib/validation/player";
+import { WARNING_TEXT, makeCutout, preloadCutoutModels, type CutoutWarning } from "@/lib/photo/cutout";
+import { compressImage, extFor } from "@/lib/photo/compress";
 
-  const [image, setImage] = useState<File | null>(null);
-  const [preview, setPreview] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false); // 🔹 Track submission state
+const STEPS = ["Details", "Position", "Photo", "Account", "Review"] as const;
+type Form = { fullname: string; dob: string; email: string; phone: string; place: string; position: string; foot: string; prevTeam: string; password: string; confirm: string };
+const EMPTY: Form = { fullname: "", dob: "", email: "", phone: "", place: "", position: "", foot: "Right", prevTeam: "", password: "", confirm: "" };
 
-  // 🔹 Handle input/select changes
-  const handleChange = (e: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
-    setFormData({ ...formData, [e.target.name]: e.target.value });
-  };
-
-const handleImageChange = (e: ChangeEvent<HTMLInputElement>) => {
-  const file = e.target.files?.[0];
-
-  if (file) {
-    const validTypes = ["image/jpeg", "image/png"];
-
-    // Check file type
-    if (!validTypes.includes(file.type)) {
-      alert("Only JPG and PNG files are allowed");
-      e.target.value = ""; // Reset input
-      return;
-    }
-
-    // Check file size (<= 2 MB)
-    if (file.size <= 2 * 1024 * 1024) {
-      setImage(file);
-      setPreview(URL.createObjectURL(file));
-    } else {
-      alert("File size must be less than or equal to 2 MB");
-      e.target.value = ""; // Reset input
-    }
-  }
+const STEP_FIELDS: Record<number, (keyof Form)[]> = {
+  0: ["fullname", "dob", "email", "phone", "place"],
+  1: ["position"],
+  3: ["password"],
 };
 
-  // 🔹 Handle form submit
-  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    setLoading(true); // disable button
+function TextField({ label, error, children }: { label: string; error?: string; children: ReactNode }) {
+  return (
+    <label className="block">
+      <span className="font-cond text-[11px] tracking-[0.25em] text-muted uppercase">{label}</span>
+      <div className="mt-1">{children}</div>
+      {error && <span className="mt-1 block text-xs text-[#ff8a9a]" role="alert">{error}</span>}
+    </label>
+  );
+}
+const inputCls = "w-full border border-white/15 bg-ink px-4 py-3 text-cream outline-none transition focus:border-gold";
 
-    try {
-      const form = new FormData();
-      Object.keys(formData).forEach((key) => {
-        form.append(key, formData[key as keyof typeof formData]);
-      });
-      if (image) form.append("image", image);
+export default function RegisterPage() {
+  const toast = useToast();
+  const [step, setStep] = useState(0);
+  const [form, setForm] = useState<Form>(EMPTY);
+  const [errors, setErrors] = useState<Partial<Record<keyof Form | "photo", string>>>({});
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [cutout, setCutout] = useState<{ blob: Blob; url: string; warnings: CutoutWarning[] } | null>(null);
+  const [processing, setProcessing] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [done, setDone] = useState<{ regNo: string } | null>(null);
 
-      const res = await fetch("/api/register", {
-        method: "POST",
-        body: form,
-      });
+  useEffect(() => { if (step === 2) preloadCutoutModels(); }, [step]);
+  useEffect(() => () => { if (cutout) URL.revokeObjectURL(cutout.url); }, [cutout]);
 
-      const data = await res.json();
-
-      if (res.ok) {
-        alert(data.message || "Registration successful ✅");
-
-        // 🔹 Reset form after success
-        setFormData({
-          fullname: "",
-          dob: "",
-          email: "",
-          phone: "",
-          position: "",
-          place: "",
-        });
-        setImage(null);
-        setPreview(null);
-      } else {
-        alert(data.error || "Something went wrong ❌");
-      }
-    } catch (err) {
-      console.error(err);
-      alert("Server error ❌");
-    } finally {
-      setLoading(false); // re-enable button
-    }
+  const set = (k: keyof Form) => (e: ChangeEvent<HTMLInputElement>) => {
+    setForm((f) => ({ ...f, [k]: e.target.value }));
+    setErrors((er) => ({ ...er, [k]: undefined }));
   };
 
+  const previewPlayer = useMemo(() => ({
+    fullname: form.fullname || "Your name",
+    position: form.position || "Midfielder",
+    dob: form.dob,
+    place: form.place || "Your place",
+    foot: form.foot,
+    regNo: done?.regNo ?? "LG-????",
+    image: cutout?.url ?? null,
+  }), [form, cutout, done]);
+
+  function validateStep(s: number): boolean {
+    const fields = STEP_FIELDS[s];
+    const next: typeof errors = {};
+    if (fields) {
+      const r = playerRegistrationSchema.safeParse({ ...form, password: form.password || undefined, prevTeam: form.prevTeam || undefined });
+      const fe = r.success ? {} : r.error.flatten().fieldErrors;
+      for (const f of fields) if (fe[f as keyof typeof fe]?.[0]) next[f] = fe[f as keyof typeof fe]![0];
+    }
+    if (s === 1 && !form.position) next.position = "Choose a position";
+    if (s === 2 && !photo) next.photo = "Add a photo of yourself";
+    if (s === 3) {
+      if (!form.password) next.password = "Create a password to track your registration";
+      else if (form.password !== form.confirm) next.confirm = "Passwords don't match";
+    }
+    setErrors(next);
+    return Object.keys(next).length === 0;
+  }
+
+  async function onPhoto(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    if (!IMAGE_TYPES.includes(file.type)) { setErrors({ photo: "Use a JPG, PNG or WebP photo" }); return; }
+    if (file.size > MAX_IMAGE_BYTES) { setErrors({ photo: "Photo must be 5 MB or smaller" }); return; }
+    setErrors({});
+    setPhoto(file);
+    setCutout(null);
+    setProcessing(true);
+    try {
+      const r = await makeCutout(file);
+      setCutout({ blob: r.blob, url: r.previewUrl, warnings: r.warnings });
+    } catch (err) {
+      console.warn("cut-out failed, server will process it", err);
+      setCutout(null);
+      toast("We'll cut out your photo after you submit. Your preview shows the placeholder.", "info");
+    } finally {
+      setProcessing(false);
+    }
+  }
+
+  async function submit() {
+    if (![0, 1, 2, 3].every(validateStep)) { toast("Some details need fixing", "error"); return; }
+    setSubmitting(true);
+    try {
+      const fd = new FormData();
+      (Object.keys(form) as (keyof Form)[]).forEach((k) => { if (k !== "confirm" && form[k]) fd.append(k, form[k]); });
+      fd.append("image", await compressImage(photo!, { name: "original.jpg" }));
+      if (cutout) fd.append("cutout", new File([cutout.blob], `cutout.${extFor(cutout.blob)}`, { type: cutout.blob.type }));
+      const res = await fetch("/api/register", { method: "POST", body: fd });
+      const data = await res.json();
+      if (!res.ok) {
+        if (data.fieldErrors) {
+          const fe = data.fieldErrors as Record<string, string[]>;
+          setErrors(Object.fromEntries(Object.entries(fe).map(([k, v]) => [k, v[0]])));
+          const first = (Object.keys(STEP_FIELDS) as unknown as number[]).find((s) => STEP_FIELDS[s].some((f) => fe[f]));
+          if (first !== undefined) setStep(Number(first));
+        }
+        throw new Error(data.error);
+      }
+      setDone({ regNo: data.regNo });
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "Couldn't register. Try again.", "error");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  const next = () => { if (validateStep(step)) setStep((s) => Math.min(s + 1, STEPS.length - 1)); };
+  const back = () => setStep((s) => Math.max(0, s - 1));
+
+  if (done) {
+    return (
+      <section className="relative min-h-screen overflow-hidden px-4 pt-28 pb-16">
+        <div className="mx-auto max-w-4xl text-center">
+          <motion.div initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="mx-auto mb-6 grid h-16 w-16 place-items-center rounded-full bg-[#2fd18a] text-ink"><Check size={34} /></motion.div>
+          <TornTitle align="center" title="You're registered" accent={`Reg no. ${done.regNo}`} />
+          <p className="mx-auto mt-6 max-w-xl text-cream/70">The organisers will review your registration. Once approved, your card goes into the auction pool and you&apos;ll get an email. Sign in any time to check your status.</p>
+          <div className="mx-auto mt-8 max-w-3xl"><AuctionCard player={previewPlayer} state="pending" /></div>
+          <div className="mt-8 flex flex-wrap justify-center gap-3">
+            <Button href="/me">Track my registration</Button>
+            <Button href="/" variant="ghost">Back to home</Button>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#0b2040] via-[#111827] to-[#a90a18] px-4 pt-28 pb-8   flex items-center justify-center">
-      <div className="w-full max-w-lg bg-white/10 backdrop-blur-lg p-8 rounded-2xl shadow-2xl border border-white/20">
-        <h1 className="text-3xl font-bold text-center bg-gradient-to-r from-[#a90a18] to-[#fff8db] bg-clip-text text-transparent mb-8">
-          Player Registration
-        </h1>
+    <section className="relative min-h-screen overflow-hidden px-4 pt-28 pb-16">
+      <CrestWatermark className="absolute -right-32 top-40 w-[600px] rotate-12" opacity={0.05} />
+      <div className="relative mx-auto max-w-6xl">
+        <TornTitle eyebrow="Season 3 registrations" title="Join the auction" accent="Build your card" />
 
-        <form onSubmit={handleSubmit} className="space-y-6" encType="multipart/form-data">
-          {[
-            { name: "fullname", type: "text", placeholder: "Full Name" },
-            { name: "dob", type: "date", placeholder: "Date of Birth" },
-            { name: "email", type: "email", placeholder: "Email" },
-            { name: "phone", type: "tel", placeholder: "Phone Number" },
-            { name: "place", type: "text", placeholder: "Place" },
-          ].map((field, i) => (
-            <div key={i} className="relative">
-              <label className="absolute -top-2 left-3 bg-[#0b2040] px-2 text-xs text-gray-300 rounded">
-                {field.placeholder}
-              </label>
-              <input
-                type={field.type}
-                name={field.name}
-                onChange={handleChange}
-                value={formData[field.name as keyof typeof formData]}
-                className="w-full px-4 py-3 bg-transparent text-white rounded-lg border border-gray-400 
-               focus:outline-none focus:ring-2 focus:ring-[#a90a18] focus:border-transparent transition-all"
-              />
-            </div>
+        {/* stepper */}
+        <ol className="mt-8 flex flex-wrap gap-2">
+          {STEPS.map((s, i) => (
+            <li key={s}>
+              <button
+                type="button"
+                onClick={() => i < step && setStep(i)}
+                className={`flex items-center gap-2 px-3 py-1.5 font-cond text-xs tracking-[0.2em] uppercase transition ${
+                  i === step ? "bg-crimson text-white" : i < step ? "bg-white/10 text-gold" : "bg-ink-2 text-cream/40"
+                }`}
+                aria-current={i === step ? "step" : undefined}
+              >
+                <span className="font-display">{i < step ? "✓" : i + 1}</span>{s}
+              </button>
+            </li>
           ))}
+        </ol>
 
-          {/* Position Options */}
-          <div className="relative">
-            <label className="absolute -top-2 left-3 bg-[#0b2040] px-2 text-xs text-gray-300 rounded">
-              Position
-            </label>
-            <div role="radiogroup" aria-label="Position" className="grid grid-cols-2 gap-3">
-              {[
-                { label: "Forward", value: "Forward" },
-                { label: "Midfielder", value: "Midfielder" },
-                { label: "Defender", value: "Defender" },
-                { label: "Keeper", value: "Keeper" },
-              ].map((opt) => {
-                const selected = formData.position === opt.value;
-                return (
-                  <button
-                    type="button"
-                    key={opt.value}
-                    role="radio"
-                    aria-checked={selected}
-                    onClick={() => setFormData({ ...formData, position: opt.value })}
-                    className={`w-full px-4 py-3 rounded-lg border transition-all text-left
-                    ${
-                      selected
-                        ? "border-white/60 bg-white/10 ring-2 ring-[#a90a18] text-white"
-                        : "border-gray-400 text-gray-200 hover:border-white/60 hover:bg-white/5"
-                    }
-                    `}
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="font-medium">{opt.label}</span>
-                      <span
-                        className={`h-2.5 w-2.5 rounded-full border
-                        ${selected ? "bg-[#a90a18] border-[#a90a18]" : "border-gray-400"}`}
-                        aria-hidden="true"
-                      />
+        <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
+          {/* form side */}
+          <div className="relative border border-white/10 bg-ink-2 p-6">
+            <span className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-crimson via-gold to-crimson" />
+            <AnimatePresence mode="wait">
+              <motion.div key={step} initial={{ opacity: 0, x: 30 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -30 }} transition={{ duration: 0.25 }} className="space-y-4">
+                {step === 0 && (
+                  <>
+                    <TextField label="Full name" error={errors.fullname}><input className={inputCls} value={form.fullname} onChange={set("fullname")} autoComplete="name" placeholder="Akshay K" /></TextField>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <TextField label="Date of birth" error={errors.dob}><input className={inputCls} type="date" value={form.dob} onChange={set("dob")} /></TextField>
+                      <TextField label="Place" error={errors.place}><input className={inputCls} value={form.place} onChange={set("place")} placeholder="Anthoor" /></TextField>
                     </div>
-                  </button>
-                );
-              })}
+                    <TextField label="Mobile number" error={errors.phone}><input className={inputCls} type="tel" inputMode="tel" value={form.phone} onChange={set("phone")} autoComplete="tel" placeholder="98765 43210" /></TextField>
+                    <TextField label="Email" error={errors.email}><input className={inputCls} type="email" value={form.email} onChange={set("email")} autoComplete="email" placeholder="you@example.com" /></TextField>
+                  </>
+                )}
+
+                {step === 1 && (
+                  <>
+                    <p className="font-cond text-[11px] tracking-[0.25em] text-muted uppercase">Your position (sets your card colour)</p>
+                    <div className="grid grid-cols-2 gap-3" role="radiogroup" aria-label="Position">
+                      {Object.values(POSITION_THEMES).map((t) => {
+                        const sel = form.position === t.label;
+                        return (
+                          <button
+                            key={t.code}
+                            type="button"
+                            role="radio"
+                            aria-checked={sel}
+                            onClick={() => { setForm({ ...form, position: t.label }); setErrors({}); }}
+                            className="relative overflow-hidden border p-4 text-left transition"
+                            style={{ borderColor: sel ? t.accent : "rgba(255,255,255,.15)", background: sel ? `${t.accent}22` : "transparent" }}
+                          >
+                            <span className="absolute inset-y-0 left-0 w-1" style={{ background: t.accent }} />
+                            <p className="font-display text-3xl" style={{ color: t.accent }}>{t.code}</p>
+                            <p className="font-cond text-sm tracking-wider uppercase">{t.label}</p>
+                          </button>
+                        );
+                      })}
+                    </div>
+                    {errors.position && <p className="text-xs text-[#ff8a9a]">{errors.position}</p>}
+                    <p className="pt-2 font-cond text-[11px] tracking-[0.25em] text-muted uppercase">Preferred foot</p>
+                    <div className="flex gap-2">
+                      {["Right", "Left", "Both"].map((f) => (
+                        <button key={f} type="button" onClick={() => setForm({ ...form, foot: f })} className={`flex-1 border py-2 font-cond tracking-wider uppercase ${form.foot === f ? "border-gold bg-gold text-ink" : "border-white/15"}`}>{f}</button>
+                      ))}
+                    </div>
+                    <TextField label="Previous team (optional)"><input className={inputCls} value={form.prevTeam} onChange={set("prevTeam")} placeholder="Oruma FC" /></TextField>
+                  </>
+                )}
+
+                {step === 2 && (
+                  <>
+                    <label className="group flex cursor-pointer flex-col items-center justify-center gap-2 border-2 border-dashed border-white/20 p-8 text-center transition hover:border-gold">
+                      {processing ? <Loader2 className="animate-spin text-gold" size={32} /> : <Camera className="text-gold" size={32} />}
+                      <span className="font-display tracking-widest uppercase">{processing ? "Cutting you out…" : photo ? "Change photo" : "Upload your photo"}</span>
+                      <span className="text-xs text-cream/50">JPG, PNG or WebP · up to 5 MB</span>
+                      <input type="file" accept={IMAGE_TYPES.join(",")} className="sr-only" onChange={onPhoto} disabled={processing} />
+                    </label>
+                    {errors.photo && <p className="text-xs text-[#ff8a9a]">{errors.photo}</p>}
+                    {cutout?.warnings.map((w) => (
+                      <p key={w} className="flex gap-2 border-l-2 border-gold bg-gold/10 p-2 text-xs text-cream"><TriangleAlert size={14} className="mt-0.5 shrink-0 text-gold" />{WARNING_TEXT[w]}</p>
+                    ))}
+                    <ul className="space-y-1 text-xs text-cream/60">
+                      <li>✓ Waist-up, facing the camera, good light</li>
+                      <li>✓ Just you in the photo; a plain background works best</li>
+                      <li>✓ We remove the background and line you up on the card automatically</li>
+                    </ul>
+                  </>
+                )}
+
+                {step === 3 && (
+                  <>
+                    <p className="text-sm text-cream/70">Create a password so you can sign in later, check your approval status and download your card.</p>
+                    <TextField label="Password" error={errors.password}><input className={inputCls} type="password" autoComplete="new-password" value={form.password} onChange={set("password")} /></TextField>
+                    <TextField label="Confirm password" error={errors.confirm}><input className={inputCls} type="password" autoComplete="new-password" value={form.confirm} onChange={set("confirm")} /></TextField>
+                  </>
+                )}
+
+                {step === 4 && (
+                  <dl className="grid grid-cols-2 gap-3 text-sm">
+                    {[["Name", form.fullname], ["Date of birth", form.dob], ["Phone", form.phone], ["Email", form.email], ["Place", form.place], ["Position", form.position], ["Foot", form.foot], ["Previous team", form.prevTeam || "—"]].map(([k, v]) => (
+                      <div key={k} className="border-b border-white/10 pb-2"><dt className="font-cond text-[11px] tracking-[0.2em] text-muted uppercase">{k}</dt><dd>{v}</dd></div>
+                    ))}
+                    <p className="col-span-2 pt-2 text-xs text-cream/50">By registering you agree that your name, photo, age, place and position are shown publicly on Liigassa once approved, and that the organisers may create an AI-styled version of your photo (same face, league jersey) for your card. Your phone and email stay private.</p>
+                  </dl>
+                )}
+              </motion.div>
+            </AnimatePresence>
+
+            <div className="mt-6 flex justify-between gap-3">
+              <Button variant="ghost" onClick={back} disabled={step === 0} type="button"><ChevronLeft size={16} />Back</Button>
+              {step < STEPS.length - 1 ? (
+                <Button onClick={next} type="button" disabled={processing}>Next<ChevronRight size={16} /></Button>
+              ) : (
+                <Button onClick={submit} type="button" variant="gold" disabled={submitting}>{submitting ? "Submitting…" : "Submit registration"}</Button>
+              )}
             </div>
           </div>
 
-          {/* Image Upload */}
-          <div className="relative">
-            <input
-              type="file"
-              name="image"
-              accept="image/*"
-              onChange={handleImageChange}
-              className="block w-full text-sm text-gray-300 file:mr-4 file:py-2 file:px-4
-              file:rounded-lg file:border-0 file:text-sm file:font-semibold
-              file:bg-gradient-to-r file:from-[#a90a18] file:to-[#0b2040] file:text-white
-              hover:file:opacity-80 cursor-pointer"
-            />
-            {preview && (
-              <div className="mt-3 flex justify-center">
-                <Image
-                  src={preview}
-                  alt="Preview"
-                  width={96}
-                  height={96}
-                  className="h-24 w-24 object-cover rounded-full border-2 border-[#a90a18] shadow-md"
-                />
-              </div>
-            )}
+          {/* live card preview */}
+          <div className="lg:sticky lg:top-28 lg:self-start">
+            <p className="mb-3 font-cond text-[11px] tracking-[0.3em] text-gold uppercase">★ Live preview of your auction card</p>
+            <AuctionCard player={previewPlayer} state="pending" animate={false} />
+            <p className="mt-3 text-xs text-cream/50">Already registered? <Link href="/login" className="text-gold underline">Sign in</Link> to see your status.</p>
           </div>
-
-          <button
-            type="submit"
-            disabled={loading} // 🔹 disable while loading
-            className={`w-full py-3 rounded-lg font-semibold tracking-wide shadow-lg transform transition-all
-              ${
-                loading
-                  ? "bg-gray-500 cursor-not-allowed"
-                  : "bg-gradient-to-r from-[#a90a18] to-[#0b2040] text-white hover:scale-105"
-              }`}
-          >
-            {loading ? "Registering..." : "Register"}
-          </button>
-        </form>
+        </div>
       </div>
-    </div>
+    </section>
   );
 }

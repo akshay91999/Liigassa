@@ -1,59 +1,158 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+/* ───────────────────────── Liigassa design tokens ───────────────────────── */
+@theme {
+  --color-ink: #0b0b0b;
+  --color-ink-2: #141414;
+  --color-ink-3: #1e1e1e;
+  --color-paper: #f5f2ea;
+  --color-cream: #fff6dc;
+  --color-crimson: #c8102e;
+  --color-crimson-deep: #8e0a1f;
+  --color-gold: #e9b949;
+  --color-gold-deep: #b8862b;
+  --color-navy: #0a1430;
+  --color-muted: #a8a29a;
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
+  /* position themes (keep in sync with src/lib/positions.ts) */
+  --color-pos-gk: #e9b949;
+  --color-pos-def: #e8354f;
+  --color-pos-mid: #3d8bff;
+  --color-pos-fwd: #2fd18a;
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #000000;;
-    --foreground: #f8f8f8;
+  --font-sans: var(--font-inter), system-ui, sans-serif;
+  --font-display: var(--font-anton), Impact, sans-serif;
+  --font-cond: var(--font-oswald), "Arial Narrow", sans-serif;
+  --font-dirt: var(--font-dirt), var(--font-anton), sans-serif;
+  --font-marker: var(--font-marker), cursive;
+  --font-script: var(--font-script), cursive;
+
+  --animate-shine: shine 4.8s ease-in-out infinite;
+  --animate-foil: foil 6s linear infinite;
+  --animate-float: float 5s ease-in-out infinite;
+  --animate-pulse-dot: pulse-dot 1.4s ease-out infinite;
+  --animate-sway: sway 7s ease-in-out infinite alternate;
+  --animate-marquee: marquee 30s linear infinite;
+
+  @keyframes shine {
+    0% { background-position: 160% 0; }
+    100% { background-position: -110% 0; }
+  }
+  @keyframes foil {
+    to { background-position: 260% 0; }
+  }
+  @keyframes float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-8px); }
+  }
+  @keyframes pulse-dot {
+    0% { box-shadow: 0 0 0 0 rgb(200 16 46 / 0.7); }
+    100% { box-shadow: 0 0 0 10px rgb(200 16 46 / 0); }
+  }
+  @keyframes sway {
+    0% { transform: rotate(-18deg); }
+    100% { transform: rotate(14deg); }
+  }
+  @keyframes marquee {
+    to { transform: translateX(-50%); }
   }
 }
 
+:root {
+  color-scheme: dark;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-ink);
+  color: var(--color-cream);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
 }
 
-
-@keyframes text-shimmer {
-  0% { background-position: 0% 50%; }
-  100% { background-position: 200% 50%; }
+::selection {
+  background: var(--color-crimson);
+  color: #fff;
 }
 
-.animate-text-shimmer {
-  background-size: 200% auto;
-  animation: text-shimmer 3s linear infinite;
+/* ───────────────────────── Reusable poster utilities ───────────────────────── */
+
+/* Grid paper used on torn strips */
+.grid-paper {
+  background-color: var(--color-paper);
+  background-image:
+    linear-gradient(rgb(0 0 0 / 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(0 0 0 / 0.07) 1px, transparent 1px);
+  background-size: 14px 14px;
 }
 
-@keyframes glow {
-  0%, 100% { text-shadow: 0 0 10px #a90a18, 0 0 20px #fff8db; }
-  50% { text-shadow: 0 0 20px #ff4d6d, 0 0 30px #fff8db; }
+/* Rough, torn edges on all four sides */
+.torn {
+  clip-path: polygon(0 8%, 8% 0, 22% 6%, 40% 0, 58% 5%, 76% 0, 92% 6%, 100% 0, 98% 50%, 100% 94%, 84% 100%, 60% 94%, 36% 100%, 14% 95%, 0 100%, 2% 50%);
+}
+.torn-alt {
+  clip-path: polygon(0 4%, 16% 0, 36% 6%, 56% 0, 76% 5%, 100% 0, 97% 50%, 100% 100%, 70% 94%, 44% 100%, 20% 94%, 0 100%, 3% 50%);
 }
 
-.animate-glow {
-  animation: glow 2s ease-in-out infinite alternate;
+/* Crumpled paper light texture (SVG noise, no network) */
+.crumple {
+  position: relative;
+  isolation: isolate;
+}
+.crumple::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  mix-blend-mode: multiply;
+  opacity: 0.45;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='400' height='400'><filter id='c'><feTurbulence type='fractalNoise' baseFrequency='.012 .022' numOctaves='4' seed='5'/><feDiffuseLighting lighting-color='%23fff' surfaceScale='3'><feDistantLight azimuth='230' elevation='55'/></feDiffuseLighting></filter><rect width='100%' height='100%' filter='url(%23c)'/></svg>");
+  background-size: cover;
 }
 
-.animate-glow-text {
-  animation: glow 3s ease-in-out infinite alternate;
+/* Fine film grain on dark surfaces */
+.grain::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.08;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
 }
 
-@keyframes float {
-  0%, 100% { transform: translateY(0px); }
-  50% { transform: translateY(-10px); }
+/* Animated metallic foil border; set --foil-a / --foil-b on the element */
+.foil-frame {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 3px;
+  pointer-events: none;
+  background: linear-gradient(120deg, var(--foil-b, #7a5212), #fff6d8 22%, var(--foil-a, #e9b949) 40%, #fff 50%, var(--foil-a, #e9b949) 62%, #fff6d8 80%, var(--foil-b, #7a5212));
+  background-size: 260% 260%;
+  animation: var(--animate-foil);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
 }
 
-.animate-float {
-  animation: float 4s ease-in-out infinite;
+.shine-sweep {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent 42%, rgb(255 255 255 / 0.22) 50%, transparent 58%);
+  background-size: 260% 100%;
+  animation: var(--animate-shine);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
 }
