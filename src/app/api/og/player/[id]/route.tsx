@@ -1,4 +1,6 @@
 import { ImageResponse } from "next/og";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
 import { Types } from "mongoose";
 import { connectDB } from "@/lib/mongodb";
 import Player, { PUBLIC_STATUSES } from "@/models/Player";
@@ -8,8 +10,15 @@ import { ageFromDob } from "@/lib/validation/player";
 
 export const runtime = "nodejs";
 
+// Read from disk: fetching our own URL fails behind Vercel deployment protection and SSRF guards.
+let logoDataUrl: Promise<string> | null = null;
+function logo() {
+  logoDataUrl ??= readFile(path.join(process.cwd(), "public", "Ligassalogopng.png")).then((b) => `data:image/png;base64,${b.toString("base64")}`);
+  return logoDataUrl;
+}
+
 /** 1200×630 share image for WhatsApp / Instagram link previews (poster style, position colour). */
-export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!Types.ObjectId.isValid(id)) return new Response("Not found", { status: 404 });
   await connectDB();
@@ -17,7 +26,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   if (!p) return new Response("Not found", { status: 404 });
   const team = p.status === "sold" && p.teamId ? await Team.findById(p.teamId).select("name").lean() : null;
   const t = themeFor(p.position);
-  const origin = new URL(req.url).origin;
+  const logoSrc = await logo();
   const photo = p.cutout || p.image;
   const strip = { background: "#f5f2ea", color: "#0d0d0d", padding: "6px 28px", fontWeight: 900, letterSpacing: 2, display: "flex" } as const;
 
@@ -26,7 +35,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
       <div style={{ width: "100%", height: "100%", display: "flex", position: "relative", background: "#0b0b0b", fontFamily: "sans-serif" }}>
         <div style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 680, display: "flex", background: `linear-gradient(135deg, ${t.panelFrom}, ${t.panelTo})` }} />
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={`${origin}/Ligassalogopng.png`} width={360} height={360} style={{ position: "absolute", left: 20, top: 180, opacity: 0.22, transform: "rotate(-14deg)" }} alt="" />
+        <img src={logoSrc} width={360} height={360} style={{ position: "absolute", left: 20, top: 180, opacity: 0.22, transform: "rotate(-14deg)" }} alt="" />
         <div style={{ position: "absolute", left: 48, top: 36, display: "flex", flexDirection: "column", color: "#fff6dc" }}>
           <div style={{ fontSize: 22, letterSpacing: 4 }}>RED STAR</div>
           <div style={{ fontSize: 40, fontWeight: 900, letterSpacing: 4 }}>LIIGASSA</div>
@@ -44,7 +53,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
               {p.status === "sold" ? `SOLD ₹${(p.soldPrice ?? 0).toLocaleString("en-IN")}` : p.place.toUpperCase()}
             </div>
           </div>
-          {team && <div style={{ display: "flex", color: "#fff6dc", fontSize: 30, letterSpacing: 3 }}>★ {team.name.toUpperCase()}</div>}
+          {team && <div style={{ display: "flex", color: "#fff6dc", fontSize: 30, letterSpacing: 3 }}>SIGNED BY {team.name.toUpperCase()}</div>}
         </div>
         <div style={{ position: "absolute", inset: 0, border: `8px solid ${t.accent}`, display: "flex" }} />
       </div>

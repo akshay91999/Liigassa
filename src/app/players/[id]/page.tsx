@@ -9,7 +9,7 @@ import { publicPlayer } from "@/lib/serialize";
 import { getLeaders } from "@/lib/public/data";
 import { themeFor } from "@/lib/positions";
 import { ageFromDob } from "@/lib/validation/player";
-import { inr } from "@/lib/api-client";
+import { inr } from "@/lib/format";
 import PlayerCardClient from "./PlayerCardClient";
 
 export const revalidate = 120;

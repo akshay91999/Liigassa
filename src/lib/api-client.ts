@@ -40,4 +40,4 @@ export async function api<T = unknown>(url: string, init: { method?: string; bod
   return data as T;
 }
 
-export const inr = (n?: number | null) => (n == null ? "—" : `₹${n.toLocaleString("en-IN")}`);
+export { inr } from "./format";

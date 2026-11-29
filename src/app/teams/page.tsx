@@ -6,7 +6,7 @@ import { getSeasonAndTeams } from "@/lib/public/data";
 import { Crest } from "@/Components/league/MatchCard";
 import TornTitle from "@/Components/ui/TornTitle";
 import { CrestWatermark } from "@/Components/ui/Brand";
-import { inr } from "@/lib/api-client";
+import { inr } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Teams", description: "The clubs of Red Star Liigassa: squads, purses and results." };
 export const revalidate = 60;
