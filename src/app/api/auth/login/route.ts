@@ -4,6 +4,7 @@ import { z } from "zod";
 import { connectDB } from "@/lib/mongodb";
 import User from "@/models/User";
 import { SESSION_COOKIE, sessionCookieOptions, signSession } from "@/lib/session";
+import { describeServerError } from "@/lib/server-errors";
 
 export const runtime = "nodejs";
 
@@ -15,6 +16,15 @@ const schema = z.object({
 const HOME: Record<string, string> = { admin: "/admin", owner: "/owner/auction", player: "/me" };
 
 export async function POST(req: NextRequest) {
+  try {
+    return await login(req);
+  } catch (e) {
+    console.error("POST /api/auth/login failed:", e);
+    return NextResponse.json({ error: describeServerError(e) }, { status: 500 });
+  }
+}
+
+async function login(req: NextRequest) {
   const parsed = schema.safeParse(await req.json().catch(() => ({})));
   if (!parsed.success) {
     return NextResponse.json({ error: "Enter your email and password" }, { status: 400 });

@@ -1,5 +1,7 @@
 "use client";
 
+import { readJson, statusMessage } from "@/lib/api-client";
+
 import { useEffect, useMemo, useState, type ChangeEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
@@ -113,7 +115,7 @@ export default function RegisterPage() {
       fd.append("image", await compressImage(photo!, { name: "original.jpg" }));
       if (cutout) fd.append("cutout", new File([cutout.blob], `cutout.${extFor(cutout.blob)}`, { type: cutout.blob.type }));
       const res = await fetch("/api/register", { method: "POST", body: fd });
-      const data = await res.json();
+      const data = await readJson(res);
       if (!res.ok) {
         if (data.fieldErrors) {
           const fe = data.fieldErrors as Record<string, string[]>;
@@ -121,7 +123,7 @@ export default function RegisterPage() {
           const first = (Object.keys(STEP_FIELDS) as unknown as number[]).find((s) => STEP_FIELDS[s].some((f) => fe[f]));
           if (first !== undefined) setStep(Number(first));
         }
-        throw new Error(data.error);
+        throw new Error(data.error ?? statusMessage(res.status));
       }
       setDone({ regNo: data.regNo });
     } catch (err) {

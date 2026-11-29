@@ -1,5 +1,7 @@
 "use client";
 
+import { readJson, statusMessage } from "@/lib/api-client";
+
 import { useState } from "react";
 import { Loader2, Upload } from "lucide-react";
 import { useToast } from "@/Components/ui/Toast";
@@ -37,8 +39,8 @@ export default function Uploader({ folder, multiple = false, label = "Upload ima
               fd.append("folder", folder);
               fd.append("files", await compressImage(f, { maxSide: folder === "gallery" ? 2400 : 1200, name: f.name }));
               const res = await fetch("/api/admin/upload", { method: "POST", body: fd });
-              const data = await res.json();
-              if (!res.ok) throw new Error(`${f.name}: ${data.error}`);
+              const data = await readJson(res);
+              if (!res.ok) throw new Error(`${f.name}: ${data.error ?? statusMessage(res.status)}`);
               done.push(...data.files);
             }
             onDone(done);

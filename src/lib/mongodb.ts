@@ -1,10 +1,6 @@
 import mongoose from "mongoose";
 
-const MONGODB_URI = process.env.MONGODB_URI as string;
-
-if (!MONGODB_URI) {
-  throw new Error("⚠️ Please define MONGODB_URI in .env.local");
-}
+export class ConfigError extends Error {}
 
 // Cache the connection across hot reloads and serverless invocations.
 interface MongooseCache {
@@ -30,7 +26,10 @@ export async function connectDB() {
   }
 
   if (!cached.promise) {
-    cached.promise = mongoose.connect(MONGODB_URI).then((m) => m);
+    // Checked here (not at import) so a missing variable becomes a readable error, not a crashed route.
+    const uri = process.env.MONGODB_URI;
+    if (!uri) throw new ConfigError("MONGODB_URI is not set");
+    cached.promise = mongoose.connect(uri, { serverSelectionTimeoutMS: 10_000 }).then((m) => m);
   }
   try {
     cached.conn = await cached.promise;

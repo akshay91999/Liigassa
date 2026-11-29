@@ -8,7 +8,7 @@ import AuctionCard, { type CardState } from "@/Components/cards/AuctionCard";
 import { AdminHeader } from "@/Components/admin/AdminShell";
 import { Field, Input, Panel, Select, SmallButton } from "@/Components/admin/fields";
 import { useToast } from "@/Components/ui/Toast";
-import { api, ApiError } from "@/lib/api-client";
+import { api, ApiError, readJson, statusMessage } from "@/lib/api-client";
 import { cardFilename, cardToPng, downloadDataUrl } from "@/lib/cardExport";
 import { makeCutout, WARNING_TEXT } from "@/lib/photo/cutout";
 import { compressImage, extFor } from "@/lib/photo/compress";
@@ -78,8 +78,8 @@ export default function CardStudio({ initial }: { initial: AdminPlayer }) {
       fd.append("cutout", new File([aiCut.blob], `ai-cutout.${extFor(aiCut.blob)}`, { type: aiCut.blob.type }));
       fd.append("source", "ai");
       const res = await fetch(`/api/admin/players/${p._id}/photo`, { method: "POST", body: fd });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error);
+      const data = await readJson(res);
+      if (!res.ok) throw new Error(data.error ?? statusMessage(res.status));
       setP((x) => ({ ...x, image: data.image }));
       setHasBackup(data.hasBackup);
       setTf(DEFAULT_TF);
@@ -103,8 +103,8 @@ export default function CardStudio({ initial }: { initial: AdminPlayer }) {
       const fd = new FormData();
       fd.append("revert", "1");
       const res = await fetch(`/api/admin/players/${p._id}/photo`, { method: "POST", body: fd });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error);
+      const data = await readJson(res);
+      if (!res.ok) throw new Error(data.error ?? statusMessage(res.status));
       setP((x) => ({ ...x, image: data.image }));
       setHasBackup(false);
       setTf(DEFAULT_TF);
@@ -126,8 +126,8 @@ export default function CardStudio({ initial }: { initial: AdminPlayer }) {
     fd.append("cutout", new File([blob], `cutout.${extFor(blob)}`, { type: blob.type }));
     if (original) fd.append("image", await compressImage(original, { name: "original.jpg" }));
     const res = await fetch(`/api/admin/players/${p._id}/photo`, { method: "POST", body: fd });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error);
+    const data = await readJson(res);
+    if (!res.ok) throw new Error(data.error ?? statusMessage(res.status));
     setP((x) => ({ ...x, image: data.image }));
     setTf(DEFAULT_TF);
   }

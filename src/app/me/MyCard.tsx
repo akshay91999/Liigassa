@@ -1,5 +1,7 @@
 "use client";
 
+import { readJson, statusMessage } from "@/lib/api-client";
+
 import { useRef, useState, type ChangeEvent } from "react";
 import { useRouter } from "next/navigation";
 import { CheckCircle2, Clock, Download, Gavel, Loader2, Upload, XCircle } from "lucide-react";
@@ -46,8 +48,8 @@ export default function MyCard({ player, teamName }: { player: MyPlayer; teamNam
       fd.append("image", await compressImage(file, { name: "original.jpg" }));
       fd.append("cutout", new File([r.blob], `cutout.${extFor(r.blob)}`, { type: r.blob.type }));
       const res = await fetch("/api/me/photo", { method: "POST", body: fd });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error);
+      const data = await readJson(res);
+      if (!res.ok) throw new Error(data.error ?? statusMessage(res.status));
       setImage(data.image);
       toast("Photo updated", "success");
       router.refresh();

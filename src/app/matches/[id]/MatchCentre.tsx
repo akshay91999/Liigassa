@@ -1,5 +1,7 @@
 "use client";
 
+import { readJson } from "@/lib/api-client";
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Crest } from "@/Components/league/MatchCard";
@@ -23,7 +25,7 @@ export default function MatchCentre({ initial, teams }: { initial: PublicMatch; 
   const refresh = useCallback(async () => {
     const res = await fetch(`/api/matches/${initial._id}`, { cache: "no-store" });
     if (!res.ok) return;
-    const d = await res.json();
+    const d = await readJson(res);
     setMatch((m) => (d.match.version >= m.version ? d.match : m));
     setPlayers(Object.fromEntries((d.players as PublicPlayer[]).map((p) => [p._id, p])));
   }, [initial._id]);

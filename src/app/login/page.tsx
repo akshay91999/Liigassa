@@ -1,5 +1,7 @@
 "use client";
 
+import { readJson, statusMessage } from "@/lib/api-client";
+
 import { Suspense, useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { motion } from "framer-motion";
@@ -28,8 +30,8 @@ function LoginForm() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, password }),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error);
+      const data = await readJson(res);
+      if (!res.ok) throw new Error(data.error ?? statusMessage(res.status));
       router.replace(next && next.startsWith("/") ? next : data.home);
       router.refresh();
     } catch (err) {
