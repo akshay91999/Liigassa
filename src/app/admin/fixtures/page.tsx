@@ -182,6 +182,65 @@ function StageCard({ stage, stages, teams, matches, onChanged }: { stage: StageT
   );
 }
 
+/* ───────────── danger zone ───────────── */
+
+function DeleteFixtures({ matches, stageCount, onDone }: { matches: PublicMatch[]; stageCount: number; onDone: () => void }) {
+  const toast = useToast();
+  const [includePlayed, setIncludePlayed] = useState(false);
+  const [removeStages, setRemoveStages] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const unplayed = matches.filter((m) => m.status === "scheduled" || m.status === "postponed").length;
+  const played = matches.length - unplayed;
+  const count = includePlayed ? matches.length : unplayed;
+  const blocked = removeStages && played > 0 && !includePlayed;
+
+  async function run() {
+    const what = `${count} match(es)${removeStages ? ` and ${stageCount} stage(s)` : ""}`;
+    let confirmText: string | undefined;
+    if (includePlayed) {
+      const typed = prompt(`This deletes ${what}, including ${played} played match(es) with their results, goals, cards and stats. This can't be undone.
+
+Type DELETE to continue.`);
+      if (typed !== "DELETE") { if (typed !== null) toast("Nothing deleted. You need to type DELETE exactly.", "info"); return; }
+      confirmText = typed;
+    } else if (!confirm(`Delete ${what}? This can't be undone.`)) return;
+    setBusy(true);
+    try {
+      const r = await api<{ deleted: number; kept: number; stagesRemoved: number }>("/api/admin/matches", { method: "DELETE", body: { includePlayed, removeStages, confirm: confirmText } });
+      toast(`Deleted ${r.deleted} match(es)${r.stagesRemoved ? ` and ${r.stagesRemoved} stage(s)` : ""}${r.kept ? `. Kept ${r.kept} played match(es)` : ""}`, "success");
+      setIncludePlayed(false);
+      setRemoveStages(false);
+      onDone();
+    } catch (e) { toast((e as Error).message, "error"); }
+    finally { setBusy(false); }
+  }
+
+  return (
+    <section className="mt-10 border border-crimson/50 bg-crimson/5 p-5">
+      <h2 className="font-cond text-sm tracking-[0.25em] text-[#ff8a9a] uppercase"><Trash2 size={14} className="inline" /> Delete fixtures</h2>
+      <p className="mt-2 text-sm text-cream/70">
+        This season has <b className="text-cream">{matches.length}</b> match(es): {unplayed} not played yet, {played} started or finished.
+      </p>
+      <div className="mt-3 space-y-2 text-sm">
+        <label className="flex items-start gap-2">
+          <input type="checkbox" className="mt-1" checked={includePlayed} onChange={(e) => setIncludePlayed(e.target.checked)} />
+          <span>Include played matches <span className="text-cream/50">(their results, goals, cards and player stats are deleted too)</span></span>
+        </label>
+        <label className="flex items-start gap-2">
+          <input type="checkbox" className="mt-1" checked={removeStages} onChange={(e) => setRemoveStages(e.target.checked)} />
+          <span>Also remove the {stageCount} stage(s) and their groups <span className="text-cream/50">(start the format from scratch)</span></span>
+        </label>
+      </div>
+      {blocked && <p className="mt-2 text-xs text-[#ff8a9a]">Stages can only be removed together with played matches. Tick &quot;Include played matches&quot; too.</p>}
+      <div className="mt-4">
+        <SmallButton tone="danger" disabled={busy || blocked || (count === 0 && !(removeStages && stageCount))} onClick={run}>
+          {busy ? "Deleting…" : `Delete ${count} match(es)${removeStages ? " and stages" : ""}`}
+        </SmallButton>
+      </div>
+    </section>
+  );
+}
+
 /* ───────────── page ───────────── */
 
 export default function AdminFixtures() {
@@ -331,6 +390,8 @@ export default function AdminFixtures() {
           </tbody>
         </table>
       </div>
+
+      <DeleteFixtures matches={matches} stageCount={stages.length} onDone={load} />
     </div>
   );
 }

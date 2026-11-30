@@ -109,3 +109,35 @@ export const POST = withAuth(async (req: NextRequest) => {
   refreshLeaguePages();
   return NextResponse.json({ match: serializeMatch(m.toObject()) }, { status: 201 });
 });
+
+const bulkDelete = z.object({
+  /** Also delete matches that have started or finished (their results and stats go too). */
+  includePlayed: z.boolean().default(false),
+  /** Also remove the stages and their groups. */
+  removeStages: z.boolean().default(false),
+  /** Must be "DELETE" when includePlayed is true. */
+  confirm: z.string().optional(),
+});
+
+/** Deletes the current season's fixtures in one go. */
+export const DELETE = withAuth(async (req: NextRequest) => {
+  const actor = await requireRole("admin");
+  const p = bulkDelete.safeParse(await req.json().catch(() => ({})));
+  if (!p.success) throw new HttpError(400, "Invalid request");
+  if (p.data.includePlayed && p.data.confirm !== "DELETE") throw new HttpError(400, "Type DELETE to also remove played matches");
+  await connectDB();
+  const season = await currentSeason();
+
+  const filter: Record<string, unknown> = { seasonId: season._id };
+  if (!p.data.includePlayed) filter.status = { $in: ["scheduled", "postponed"] };
+  const kept = p.data.includePlayed ? 0 : await Match.countDocuments({ seasonId: season._id, status: { $nin: ["scheduled", "postponed"] } });
+  // Check before deleting anything, so a refused request changes nothing.
+  if (p.data.removeStages && kept) {
+    throw new HttpError(409, `Stages can't be removed while ${kept} played match(es) remain. Tick "include played matches" too, or keep the stages.`);
+  }
+  const r = await Match.deleteMany(filter);
+  const stagesRemoved = p.data.removeStages ? (await Stage.deleteMany({ seasonId: season._id })).deletedCount : 0;
+  await audit(actor, "fixtures_bulk_deleted", season.name, { matches: r.deletedCount, includePlayed: p.data.includePlayed, stagesRemoved });
+  refreshLeaguePages();
+  return NextResponse.json({ deleted: r.deletedCount, kept, stagesRemoved });
+});
