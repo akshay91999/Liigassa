@@ -11,6 +11,7 @@ import TornTitle from "@/Components/ui/TornTitle";
 import { Button } from "@/Components/ui/primitives";
 import { CrestWatermark } from "@/Components/ui/Brand";
 import { useToast } from "@/Components/ui/Toast";
+import { DatePicker, Input } from "@/Components/ui/form";
 import { POSITION_THEMES } from "@/lib/positions";
 import { IMAGE_TYPES, MAX_IMAGE_BYTES, playerRegistrationSchema } from "@/lib/validation/player";
 import { WARNING_TEXT, makeCutout, preloadCutoutModels, type CutoutWarning } from "@/lib/photo/cutout";
@@ -35,7 +36,6 @@ function TextField({ label, error, children }: { label: string; error?: string; 
     </label>
   );
 }
-const inputCls = "w-full border border-white/15 bg-ink px-4 py-3 text-cream outline-none transition focus:border-gold";
 
 export default function RegisterPage() {
   const toast = useToast();
@@ -185,13 +185,13 @@ export default function RegisterPage() {
               <motion.div key={step} initial={{ opacity: 0, x: 30 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -30 }} transition={{ duration: 0.25 }} className="space-y-4">
                 {step === 0 && (
                   <>
-                    <TextField label="Full name" error={errors.fullname}><input className={inputCls} value={form.fullname} onChange={set("fullname")} autoComplete="name" placeholder="Akshay K" /></TextField>
+                    <TextField label="Full name" error={errors.fullname}><Input uiSize="lg" aria-invalid={!!errors.fullname || undefined} value={form.fullname} onChange={set("fullname")} autoComplete="name" placeholder="Akshay K" /></TextField>
                     <div className="grid gap-4 sm:grid-cols-2">
-                      <TextField label="Date of birth" error={errors.dob}><input className={inputCls} type="date" value={form.dob} onChange={set("dob")} /></TextField>
-                      <TextField label="Place" error={errors.place}><input className={inputCls} value={form.place} onChange={set("place")} placeholder="Anthoor" /></TextField>
+                      <TextField label="Date of birth" error={errors.dob}><DatePicker uiSize="lg" value={form.dob} onChange={(v) => { setForm((f) => ({ ...f, dob: v })); setErrors((er) => ({ ...er, dob: undefined })); }} placeholder="Pick your birthday" startYear={new Date().getFullYear() - 60} endYear={new Date().getFullYear() - 10} defaultMonth={new Date(2000, 0)} aria-invalid={!!errors.dob || undefined} /></TextField>
+                      <TextField label="Place" error={errors.place}><Input uiSize="lg" aria-invalid={!!errors.place || undefined} value={form.place} onChange={set("place")} placeholder="Anthoor" /></TextField>
                     </div>
-                    <TextField label="Mobile number" error={errors.phone}><input className={inputCls} type="tel" inputMode="tel" value={form.phone} onChange={set("phone")} autoComplete="tel" placeholder="98765 43210" /></TextField>
-                    <TextField label="Email" error={errors.email}><input className={inputCls} type="email" value={form.email} onChange={set("email")} autoComplete="email" placeholder="you@example.com" /></TextField>
+                    <TextField label="Mobile number" error={errors.phone}><Input uiSize="lg" aria-invalid={!!errors.phone || undefined} type="tel" inputMode="tel" value={form.phone} onChange={set("phone")} autoComplete="tel" placeholder="98765 43210" /></TextField>
+                    <TextField label="Email" error={errors.email}><Input uiSize="lg" aria-invalid={!!errors.email || undefined} type="email" value={form.email} onChange={set("email")} autoComplete="email" placeholder="you@example.com" /></TextField>
                   </>
                 )}
 
@@ -225,7 +225,7 @@ export default function RegisterPage() {
                         <button key={f} type="button" onClick={() => setForm({ ...form, foot: f })} className={`flex-1 border py-2 font-cond tracking-wider uppercase ${form.foot === f ? "border-gold bg-gold text-ink" : "border-white/15"}`}>{f}</button>
                       ))}
                     </div>
-                    <TextField label="Previous team (optional)"><input className={inputCls} value={form.prevTeam} onChange={set("prevTeam")} placeholder="Oruma FC" /></TextField>
+                    <TextField label="Previous team (optional)"><Input uiSize="lg" aria-invalid={!!errors.prevTeam || undefined} value={form.prevTeam} onChange={set("prevTeam")} placeholder="Oruma FC" /></TextField>
                   </>
                 )}
 
@@ -252,8 +252,8 @@ export default function RegisterPage() {
                 {step === 3 && (
                   <>
                     <p className="text-sm text-cream/70">Create a password so you can sign in later, check your approval status and download your card.</p>
-                    <TextField label="Password" error={errors.password}><input className={inputCls} type="password" autoComplete="new-password" value={form.password} onChange={set("password")} /></TextField>
-                    <TextField label="Confirm password" error={errors.confirm}><input className={inputCls} type="password" autoComplete="new-password" value={form.confirm} onChange={set("confirm")} /></TextField>
+                    <TextField label="Password" error={errors.password}><Input uiSize="lg" aria-invalid={!!errors.password || undefined} type="password" autoComplete="new-password" value={form.password} onChange={set("password")} /></TextField>
+                    <TextField label="Confirm password" error={errors.confirm}><Input uiSize="lg" aria-invalid={!!errors.confirm || undefined} type="password" autoComplete="new-password" value={form.confirm} onChange={set("confirm")} /></TextField>
                   </>
                 )}
 

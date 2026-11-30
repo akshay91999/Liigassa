@@ -4,7 +4,8 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AdminHeader } from "@/Components/admin/AdminShell";
-import { Input, Select, SmallButton } from "@/Components/admin/fields";
+import { Checkbox, Input, Select, SmallButton } from "@/Components/admin/fields";
+import { useDialog } from "@/Components/ui/form";
 import AuctionCard from "@/Components/cards/AuctionCard";
 import { Badge } from "@/Components/ui/primitives";
 import { useToast } from "@/Components/ui/Toast";
@@ -26,6 +27,7 @@ function csv(players: AdminPlayer[]) {
 
 function PlayersAdmin() {
   const toast = useToast();
+  const dialog = useDialog();
   const router = useRouter();
   const sp = useSearchParams();
   const [players, setPlayers] = useState<AdminPlayer[]>([]);
@@ -70,7 +72,9 @@ function PlayersAdmin() {
     if (selected.size === 0) { toast("Select players first", "info"); return; }
     let rejectionReason: string | undefined;
     if (action === "reject") {
-      rejectionReason = prompt("Reason shown to the player (optional)") ?? undefined;
+      const reason = await dialog.prompt({ title: `Reject ${selected.size} player(s)?`, message: "Optional: a reason shown to the player.", placeholder: "e.g. Photo is not clear", confirmLabel: "Reject", tone: "danger", multiline: true });
+      if (reason === null) return;
+      rejectionReason = reason || undefined;
     }
     try {
       await api("/api/admin/players", { method: "PATCH", body: { action, ids: [...selected], rejectionReason, ...extra } });
@@ -128,10 +132,8 @@ function PlayersAdmin() {
       </div>
       <div className="mb-4 grid gap-2 md:grid-cols-[1fr_200px]">
         <Input placeholder="Search name, reg no, phone, place" value={q} onChange={(e) => setQ(e.target.value)} />
-        <Select value={position} onChange={(e) => setFilter("position", e.target.value)}>
-          <option value="">All positions</option>
-          {Object.values(POSITION_THEMES).map((t) => <option key={t.code} value={t.label}>{t.label}</option>)}
-        </Select>
+        <Select value={position} onValueChange={(v) => setFilter("position", v)} aria-label="Position"
+          options={[{ value: "", label: "All positions" }, ...Object.values(POSITION_THEMES).map((t) => ({ value: t.label, label: t.label }))]} />
       </div>
 
       {/* bulk bar */}
@@ -143,17 +145,14 @@ function PlayersAdmin() {
         <span className="mx-2 h-5 w-px bg-white/10" />
         <Input type="number" min={0} step={500} placeholder="Base price ₹" value={basePrice} onChange={(e) => setBasePrice(e.target.value)} className="!w-36" />
         <SmallButton onClick={() => basePrice && bulk("update", { basePrice: Number(basePrice) })}>Set base price</SmallButton>
-        <Select defaultValue="" onChange={(e) => { if (e.target.value) bulk("update", { tier: e.target.value }); e.target.value = ""; }} className="!w-32">
-          <option value="">Set tier…</option>
-          <option value="marquee">Marquee</option><option value="A">A</option><option value="B">B</option><option value="C">C</option>
-        </Select>
+        <Select value="" placeholder="Set tier…" onValueChange={(v) => { if (v) bulk("update", { tier: v }); }} className="!w-36" aria-label="Set tier" options={[{ value: "marquee", label: "Marquee" }, { value: "A", label: "Tier A" }, { value: "B", label: "Tier B" }, { value: "C", label: "Tier C" }]} />
       </div>
 
       <div className="overflow-x-auto border border-white/10">
         <table className="w-full min-w-[860px] text-sm">
           <thead className="bg-ink-2 font-cond text-[11px] tracking-[0.2em] text-muted uppercase">
             <tr>
-              <th className="w-10 p-3"><input type="checkbox" aria-label="Select all" checked={allSelected} onChange={() => setSelected(allSelected ? new Set() : new Set(visible.map((p) => p._id)))} /></th>
+              <th className="w-10 p-3"><Checkbox aria-label="Select all" checked={allSelected} onCheckedChange={() => setSelected(allSelected ? new Set() : new Set(visible.map((p) => p._id)))} /></th>
               <th className="p-3 text-left">Player</th><th className="p-3 text-left">Position</th><th className="p-3 text-left">Age</th>
               <th className="p-3 text-left">Contact</th><th className="p-3 text-left">Status</th><th className="p-3 text-right">Base</th><th className="p-3" />
             </tr>
@@ -165,7 +164,7 @@ function PlayersAdmin() {
               const t = themeFor(p.position);
               return (
                 <tr key={p._id} className={selected.has(p._id) ? "bg-white/5" : ""}>
-                  <td className="p-3"><input type="checkbox" aria-label={`Select ${p.fullname}`} checked={selected.has(p._id)} onChange={() => toggle(p._id)} /></td>
+                  <td className="p-3"><Checkbox aria-label={`Select ${p.fullname}`} checked={selected.has(p._id)} onCheckedChange={() => toggle(p._id)} /></td>
                   <td className="p-3">
                     <div className="flex items-center gap-3">
                       {/* eslint-disable-next-line @next/next/no-img-element */}

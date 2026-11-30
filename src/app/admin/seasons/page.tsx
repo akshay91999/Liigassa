@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { Trophy } from "lucide-react";
 import { AdminHeader } from "@/Components/admin/AdminShell";
-import { Field, Input, Panel, Select, SmallButton } from "@/Components/admin/fields";
+import { Checkbox, DateTimePicker, Field, Input, Panel, Select, SmallButton } from "@/Components/admin/fields";
+import { isoToLocalInput, localInputToIso, useDialog } from "@/Components/ui/form";
 import { Badge } from "@/Components/ui/primitives";
 import { useToast } from "@/Components/ui/Toast";
 import { api } from "@/lib/api-client";
@@ -24,13 +25,6 @@ interface SeasonRow {
   isCurrent?: boolean;
 }
 
-/** ISO → value for <input type="datetime-local"> in the viewer's time zone. */
-const toLocal = (iso?: string | null) => {
-  if (!iso) return "";
-  const d = new Date(iso);
-  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-};
-const fromLocal = (v: string) => (v ? new Date(v).toISOString() : null);
 
 function SeasonForm({ initial, onSave, onCancel }: { initial: SeasonRow; onSave: (s: SeasonRow) => void; onCancel: () => void }) {
   const [s, setS] = useState(initial);
@@ -41,17 +35,17 @@ function SeasonForm({ initial, onSave, onCancel }: { initial: SeasonRow; onSave:
       <Field label="Season number"><Input type="number" min={1} value={s.number} onChange={(e) => set("number", Number(e.target.value))} /></Field>
       <Field label="Year (optional)"><Input type="number" value={s.year ?? ""} onChange={(e) => set("year", e.target.value ? Number(e.target.value) : "")} /></Field>
       <Field label="Status">
-        <Select value={s.status} onChange={(e) => set("status", e.target.value)}>
-          <option value="upcoming">Upcoming</option><option value="registration">Registration</option><option value="auction">Auction</option>
-          <option value="ongoing">Ongoing</option><option value="completed">Completed</option>
-        </Select>
+        <Select value={s.status} onValueChange={(v) => set("status", v)} options={[
+          { value: "upcoming", label: "Upcoming" }, { value: "registration", label: "Registration" }, { value: "auction", label: "Auction" },
+          { value: "ongoing", label: "Ongoing" }, { value: "completed", label: "Completed" },
+        ]} />
       </Field>
       <Field label="Champion"><Input value={s.championName ?? ""} onChange={(e) => set("championName", e.target.value)} placeholder="Team that won" /></Field>
       <Field label="Runner-up"><Input value={s.runnerUpName ?? ""} onChange={(e) => set("runnerUpName", e.target.value)} /></Field>
-      <Field label="Auction date" hint="Drives the home-page countdown"><Input type="datetime-local" value={toLocal(s.auctionAt)} onChange={(e) => set("auctionAt", fromLocal(e.target.value))} /></Field>
-      <Field label="Kick-off date"><Input type="datetime-local" value={toLocal(s.kickoffAt)} onChange={(e) => set("kickoffAt", fromLocal(e.target.value))} /></Field>
-      <Field label="Registration closes"><Input type="datetime-local" value={toLocal(s.registrationCloseAt)} onChange={(e) => set("registrationCloseAt", fromLocal(e.target.value))} /></Field>
-      <label className="flex items-end gap-2 pb-2 text-sm"><input type="checkbox" checked={s.registrationOpen} onChange={(e) => set("registrationOpen", e.target.checked)} />Registration open</label>
+      <Field label="Auction date" hint="Drives the home-page countdown"><DateTimePicker value={isoToLocalInput(s.auctionAt)} onChange={(v) => set("auctionAt", localInputToIso(v))} placeholder="Not set" /></Field>
+      <Field label="Kick-off date"><DateTimePicker value={isoToLocalInput(s.kickoffAt)} onChange={(v) => set("kickoffAt", localInputToIso(v))} placeholder="Not set" /></Field>
+      <Field label="Registration closes"><DateTimePicker value={isoToLocalInput(s.registrationCloseAt)} onChange={(v) => set("registrationCloseAt", localInputToIso(v))} placeholder="Not set" defaultTime="23:55" /></Field>
+      <div className="flex items-end pb-2"><Checkbox checked={s.registrationOpen} onCheckedChange={(v) => set("registrationOpen", v)} label="Registration open" /></div>
       <div className="md:col-span-2"><Field label="Notes"><Input value={s.notes ?? ""} onChange={(e) => set("notes", e.target.value)} /></Field></div>
       <div className="flex gap-2 md:col-span-4">
         <SmallButton tone="primary" onClick={() => onSave(s)}>Save season</SmallButton>
@@ -63,6 +57,7 @@ function SeasonForm({ initial, onSave, onCancel }: { initial: SeasonRow; onSave:
 
 export default function AdminSeasons() {
   const toast = useToast();
+  const dialog = useDialog();
   const [seasons, setSeasons] = useState<SeasonRow[]>([]);
   const [editing, setEditing] = useState<string | "new" | null>(null);
 
@@ -82,13 +77,13 @@ export default function AdminSeasons() {
   }
 
   async function makeCurrent(s: SeasonRow) {
-    if (!confirm(`Switch the whole site to ${s.name}? Teams, players, the auction and fixtures are per season, so ${s.name} starts empty until you add its teams.`)) return;
+    if (!(await dialog.confirm({ title: `Switch the site to ${s.name}?`, message: `Teams, players, the auction and fixtures are per season, so ${s.name} starts empty until you add its teams.`, confirmLabel: "Make current" }))) return;
     try { await api(`/api/admin/seasons/${s._id}`, { method: "PATCH", body: { makeCurrent: true } }); toast(`${s.name} is now the current season`, "success"); load(); }
     catch (e) { toast((e as Error).message, "error"); }
   }
 
   async function remove(s: SeasonRow) {
-    if (!confirm(`Delete ${s.name}?`)) return;
+    if (!(await dialog.confirm({ title: `Delete ${s.name}?`, confirmLabel: "Delete", tone: "danger" }))) return;
     try { await api(`/api/admin/seasons/${s._id}`, { method: "DELETE" }); load(); }
     catch (e) { toast((e as Error).message, "error"); }
   }

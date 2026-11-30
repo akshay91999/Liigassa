@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { AdminHeader } from "@/Components/admin/AdminShell";
-import { Field, Input, Panel, Select, SmallButton } from "@/Components/admin/fields";
+import { Checkbox, Field, Input, Panel, Select, SmallButton } from "@/Components/admin/fields";
+import { useDialog } from "@/Components/ui/form";
 import Uploader from "@/Components/admin/Uploader";
 import { useToast } from "@/Components/ui/Toast";
 import { api } from "@/lib/api-client";
@@ -12,6 +13,7 @@ const EMPTY: Sponsor = { name: "", logo: "", url: "", tier: "partner", order: 0,
 
 export default function AdminSponsors() {
   const toast = useToast();
+  const dialog = useDialog();
   const [items, setItems] = useState<Sponsor[]>([]);
   const [form, setForm] = useState<Sponsor>(EMPTY);
 
@@ -37,7 +39,7 @@ export default function AdminSponsors() {
         <div className="grid gap-3 md:grid-cols-6">
           <Field label="Name"><Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
           <Field label="Website"><Input value={form.url ?? ""} onChange={(e) => setForm({ ...form, url: e.target.value })} placeholder="https://" /></Field>
-          <Field label="Tier"><Select value={form.tier} onChange={(e) => setForm({ ...form, tier: e.target.value })}><option value="title">Title</option><option value="gold">Gold</option><option value="silver">Silver</option><option value="partner">Partner</option></Select></Field>
+          <Field label="Tier"><Select value={form.tier} onValueChange={(v) => setForm({ ...form, tier: v })} options={[{ value: "title", label: "Title" }, { value: "gold", label: "Gold" }, { value: "silver", label: "Silver" }, { value: "partner", label: "Partner" }]} /></Field>
           <Field label="Order"><Input type="number" value={form.order} onChange={(e) => setForm({ ...form, order: +e.target.value })} /></Field>
           <Field label="Logo">
             <div className="flex items-center gap-2">
@@ -46,7 +48,7 @@ export default function AdminSponsors() {
               <Uploader folder="sponsors" label={form.logo ? "Replace" : "Upload"} onDone={([f]) => setForm({ ...form, logo: f.url })} />
             </div>
           </Field>
-          <label className="flex items-end gap-2 pb-2 text-sm"><input type="checkbox" checked={form.active} onChange={(e) => setForm({ ...form, active: e.target.checked })} />Active</label>
+          <div className="flex items-end pb-2"><Checkbox checked={form.active} onCheckedChange={(v) => setForm({ ...form, active: v })} label="Active" /></div>
         </div>
         <div className="mt-4 flex gap-2">
           <SmallButton tone="primary" onClick={save} disabled={!form.name || !form.logo}>Save</SmallButton>
@@ -62,7 +64,7 @@ export default function AdminSponsors() {
             <p className="font-cond text-xs tracking-wider text-gold uppercase">{s.tier}</p>
             <div className="mt-3 flex gap-2">
               <SmallButton onClick={() => setForm({ ...s, url: s.url ?? "" })}>Edit</SmallButton>
-              <SmallButton tone="danger" onClick={async () => { if (confirm(`Remove ${s.name}?`)) { await api(`/api/admin/sponsors/${s._id}`, { method: "DELETE" }); load(); } }}>Delete</SmallButton>
+              <SmallButton tone="danger" onClick={async () => { if (await dialog.confirm({ title: `Remove ${s.name}?`, confirmLabel: "Remove", tone: "danger" })) { await api(`/api/admin/sponsors/${s._id}`, { method: "DELETE" }); load(); } }}>Delete</SmallButton>
             </div>
           </div>
         ))}

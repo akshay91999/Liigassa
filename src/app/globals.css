@@ -53,6 +53,14 @@
     0% { transform: rotate(-18deg); }
     100% { transform: rotate(14deg); }
   }
+  @keyframes lgPop {
+    from { opacity: 0; transform: translateY(-4px) scale(0.98); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes lgFade {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
   @keyframes marquee {
     to { transform: translateX(-50%); }
   }

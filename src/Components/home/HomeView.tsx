@@ -52,7 +52,7 @@ function Hero({ data }: { data: Data | null }) {
 
       <motion.div style={{ y, opacity: fade }} className="relative z-10 mx-auto flex min-h-[100svh] max-w-7xl flex-col justify-center px-4 pt-28 pb-16 md:px-6">
         <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.6 }} className="font-cond text-xs tracking-[0.35em] text-gold uppercase md:text-sm">
-          ★ ★ ★ &nbsp;Anthoor Football League · Red Star Thaliyil · Since 1978
+          ★ ★ ★ &nbsp;Anthoor Football League · Since 2025 · Organised by Red Star Thaliyil
         </motion.p>
         <DrawnArrow className="absolute top-[18%] left-[46%] hidden w-20 md:block" />
         <div className="mt-5 flex flex-col items-start gap-3">
@@ -120,7 +120,8 @@ export default function HomeView({ data }: { data: Data | null }) {
         "Watch the player auction live",
         `${data?.counts.registered ?? 0} players registered`,
         ...(data?.champion ? [`${data.champion.season} champions: ${data.champion.team}`] : []),
-        "Organised by Red Star Thaliyil since 1978",
+        "Liigassa since 2025",
+        "Organised by Red Star Thaliyil, est. 1978",
       ]} />
 
       {/* stats */}

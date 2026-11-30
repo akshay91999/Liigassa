@@ -115,12 +115,22 @@ export async function runBootstrap(opts: { log?: (msg: string) => void; resetAdm
     }
     const past = [
       { name: "Season 1", slug: "season-1", number: 1, championName: "United FC Anthoor" },
-      { name: "Season 2", slug: "season-2", number: 2 },
+      { name: "Season 2", slug: "season-2", number: 2, championName: "Turbo Strikers" },
     ];
     for (const s of past) {
       const r = await Season.updateOne({ slug: s.slug }, { $setOnInsert: { ...s, status: "completed", registrationOpen: false, isCurrent: false } }, { upsert: true });
       if (r.upsertedCount) log(`✔ past season recorded: ${s.name}`);
     }
+  }
+
+  // 4c3. one-time: Season 2 was won by Turbo Strikers. Databases set up before this was
+  //      known have Season 2 with no champion; fill it in without overwriting an admin's entry.
+  if (await once("season2-champion")) {
+    const r = await Season.updateOne(
+      { slug: "season-2", $or: [{ championName: { $exists: false } }, { championName: null }, { championName: "" }] },
+      { $set: { championName: "Turbo Strikers" } },
+    );
+    if (r.modifiedCount) log("✔ Season 2 champion recorded: Turbo Strikers");
   }
 
   // 4d. one-time: the photos shipped in /public/previousseason are from Season 1.

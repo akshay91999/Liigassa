@@ -1,27 +1,9 @@
 "use client";
 
-import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from "react";
+import type { ReactNode } from "react";
 
-export function Field({ label, error, children, hint }: { label: string; error?: string; hint?: string; children: ReactNode }) {
-  return (
-    <label className="block">
-      <span className="font-cond text-[11px] tracking-[0.25em] text-muted uppercase">{label}</span>
-      <div className="mt-1">{children}</div>
-      {hint && !error && <span className="mt-1 block text-xs text-cream/40">{hint}</span>}
-      {error && <span className="mt-1 block text-xs text-[#ff8a9a]">{error}</span>}
-    </label>
-  );
-}
-
-const base = "w-full border border-white/15 bg-ink px-3 py-2 text-sm text-cream outline-none focus:border-gold";
-
-export function Input(props: InputHTMLAttributes<HTMLInputElement>) {
-  return <input {...props} className={`${base} ${props.className ?? ""}`} />;
-}
-
-export function Select(props: SelectHTMLAttributes<HTMLSelectElement>) {
-  return <select {...props} className={`${base} ${props.className ?? ""}`} />;
-}
+// Form controls come from the shared Radix-based kit.
+export { Field, Input, Textarea, Select, DatePicker, DateTimePicker, Checkbox, Slider } from "@/Components/ui/form";
 
 export function Panel({ title, children, actions }: { title?: string; children: ReactNode; actions?: ReactNode }) {
   return (

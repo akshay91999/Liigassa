@@ -2,7 +2,7 @@
 
 import { useMemo, useState, type ChangeEvent } from "react";
 import { Check, ClipboardCopy, Download, ExternalLink, Loader2, Pencil, Sparkles, Undo2, Upload, X } from "lucide-react";
-import { Panel, SmallButton } from "@/Components/admin/fields";
+import { Panel, SmallButton, Textarea } from "@/Components/admin/fields";
 import { useToast } from "@/Components/ui/Toast";
 import { promptForPlayer } from "@/lib/ai/prompt";
 import { IMAGE_TYPES } from "@/lib/validation/player";
@@ -128,13 +128,13 @@ export default function AiPhotoPanel(props: {
         </Step>
 
         <Step n={2} title={`Copy the prompt · ${kit === "team" ? "team kit" : `${player.position} kit`}`}>
-          <textarea
+          <Textarea
             value={prompt}
             readOnly={!editing}
             onChange={(e) => setEdited({ kit, text: e.target.value })}
             rows={7}
             aria-label="Prompt for Gemini"
-            className={`w-full resize-y border bg-ink px-3 py-2 font-mono text-[11px] leading-relaxed text-cream/80 outline-none ${editing ? "border-gold" : "border-white/10"}`}
+            className={`resize-y font-mono !text-[11px] text-cream/80 ${editing ? "!border-gold" : ""}`}
           />
           <div className="mt-2 flex flex-wrap gap-2">
             <SmallButton tone="gold" onClick={copyPrompt}><ClipboardCopy size={12} className="inline" /> Copy prompt</SmallButton>

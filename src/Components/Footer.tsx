@@ -19,8 +19,8 @@ export default function Footer() {
         <div>
           <LiigassaLogo className="h-14 w-auto" />
           <p className="mt-4 max-w-sm text-sm leading-relaxed text-cream/70">
-            Anthoor&apos;s own football league, organised by <span className="text-cream">Red Star Thaliyil</span> since
-            1978.
+            Anthoor&apos;s own football league since 2025, organised by <span className="text-cream">Red Star Thaliyil</span>{" "}
+            (est. 1978).
           </p>
           <div className="mt-5 flex gap-3">
             {[

@@ -4,7 +4,8 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react
 import Link from "next/link";
 import { ChevronDown, ChevronUp, FileDown, Shuffle, Trash2, Wand2, ArrowRightLeft } from "lucide-react";
 import { AdminHeader } from "@/Components/admin/AdminShell";
-import { Field, Input, Panel, Select, SmallButton } from "@/Components/admin/fields";
+import { Checkbox, DatePicker, DateTimePicker, Field, Input, Panel, Select, SmallButton } from "@/Components/admin/fields";
+import { useDialog } from "@/Components/ui/form";
 import { Badge } from "@/Components/ui/primitives";
 import { useToast } from "@/Components/ui/Toast";
 import { api } from "@/lib/api-client";
@@ -30,6 +31,7 @@ const KINDS = [
 
 function StageCard({ stage, stages, teams, matches, onChanged }: { stage: StageT; stages: StageT[]; teams: TeamLite[]; matches: PublicMatch[]; onChanged: () => void }) {
   const toast = useToast();
+  const dialog = useDialog();
   const [open, setOpen] = useState(true);
   const [groups, setGroups] = useState<Group[]>(stage.groups);
   const [dirty, setDirty] = useState(false);
@@ -58,8 +60,8 @@ function StageCard({ stage, stages, teams, matches, onChanged }: { stage: StageT
     body: { groups: groups.map((g) => (g._id ? g : { name: g.name, teamIds: g.teamIds })) },
   }), "Groups saved");
 
-  function randomSplit() {
-    if (!confirm(`Put all ${teams.length} teams into ${groups.length} group(s) at random? This replaces the current group lists (not yet saved).`)) return;
+  async function randomSplit() {
+    if (!(await dialog.confirm({ title: "Split teams at random?", message: `Puts all ${teams.length} teams into ${groups.length} group(s), replacing the current lists. Nothing is saved until you click Save groups.`, confirmLabel: "Split" }))) return;
     const dealt = splitIntoGroups(shuffle(teams.map((t) => t._id)), groups.length);
     setG(groups.map((g, i) => ({ ...g, teamIds: dealt[i] })));
   }
@@ -67,6 +69,7 @@ function StageCard({ stage, stages, teams, matches, onChanged }: { stage: StageT
   function generate(e: FormEvent) {
     e.preventDefault();
     if (dirty) { toast("Save the groups first", "info"); return; }
+    if (!gen.startDate) { toast("Pick the first match night", "info"); return; }
     call(() => api(`/api/admin/stages/${stage._id}/generate`, {
       body: { startDate: gen.startDate, kickoffTimes: gen.times.split(",").map((s) => s.trim()).filter(Boolean), daysBetween: gen.daysBetween, venue: gen.venue || undefined, replace: gen.replace },
     }), "Fixtures generated");
@@ -91,9 +94,9 @@ function StageCard({ stage, stages, teams, matches, onChanged }: { stage: StageT
           <span className="text-xs text-cream/50">{stageMatches.length} matches · {played} played</span>
         </button>
         <div className="flex gap-2">
-          <SmallButton onClick={() => { const n = prompt("Stage name", stage.name); if (n) call(() => api(`/api/admin/stages/${stage._id}`, { method: "PATCH", body: { name: n } }), "Renamed"); }}>Rename</SmallButton>
+          <SmallButton onClick={async () => { const n = await dialog.prompt({ title: "Rename stage", defaultValue: stage.name, confirmLabel: "Rename" }); if (n && n.trim()) call(() => api(`/api/admin/stages/${stage._id}`, { method: "PATCH", body: { name: n.trim() } }), "Renamed"); }}>Rename</SmallButton>
           {stage.format === "groups" && <SmallButton onClick={() => call(() => api(`/api/admin/stages/${stage._id}`, { method: "PATCH", body: { legs: stage.legs === 1 ? 2 : 1 } }), "Updated")}>{stage.legs === 1 ? "Make home & away" : "Make single round"}</SmallButton>}
-          <SmallButton tone="danger" onClick={() => confirm(`Delete ${stage.name} and its unplayed matches?`) && call(() => api(`/api/admin/stages/${stage._id}`, { method: "DELETE" }), "Stage deleted")}><Trash2 size={12} className="inline" /> Delete</SmallButton>
+          <SmallButton tone="danger" onClick={async () => (await dialog.confirm({ title: `Delete ${stage.name}?`, message: "Its unplayed matches are deleted too.", confirmLabel: "Delete stage", tone: "danger" })) && call(() => api(`/api/admin/stages/${stage._id}`, { method: "DELETE" }), "Stage deleted")}><Trash2 size={12} className="inline" /> Delete</SmallButton>
         </div>
       </header>
 
@@ -151,15 +154,15 @@ function StageCard({ stage, stages, teams, matches, onChanged }: { stage: StageT
           {earlier.length > 0 && (
             <form onSubmit={advance} className="grid items-end gap-3 border-t border-white/10 pt-4 md:grid-cols-5">
               <p className="font-cond text-[11px] tracking-[0.25em] text-gold uppercase md:col-span-5"><ArrowRightLeft size={12} className="inline" /> Add qualified teams from an earlier stage</p>
-              <Field label="From stage"><Select value={adv.fromStageId} onChange={(e) => setAdv({ ...adv, fromStageId: e.target.value })}><option value="">Choose</option>{earlier.map((s) => <option key={s._id} value={s._id}>{s.name}</option>)}</Select></Field>
+              <Field label="From stage"><Select value={adv.fromStageId} onValueChange={(v) => setAdv({ ...adv, fromStageId: v })} placeholder="Choose" options={earlier.map((s) => ({ value: s._id, label: s.name }))} /></Field>
               <Field label="Top N of each group"><Input type="number" min={1} max={16} value={adv.topN} onChange={(e) => setAdv({ ...adv, topN: Number(e.target.value) })} /></Field>
               <Field label="Into">
-                <Select value={adv.into} onChange={(e) => setAdv({ ...adv, into: e.target.value })}>
-                  {groups.length > 1 && <option value="spread">Spread across all groups (A1, B1…)</option>}
-                  {groups.filter((g) => g._id).map((g) => <option key={g._id} value={g._id}>{g.name}</option>)}
-                </Select>
+                <Select value={adv.into} onValueChange={(v) => setAdv({ ...adv, into: v })} options={[
+                  ...(groups.length > 1 ? [{ value: "spread", label: "Spread across all groups (A1, B1…)" }] : []),
+                  ...groups.filter((g) => g._id).map((g) => ({ value: g._id, label: g.name })),
+                ]} />
               </Field>
-              <Field label="Mode"><Select value={adv.mode} onChange={(e) => setAdv({ ...adv, mode: e.target.value as "replace" | "append" })}><option value="replace">Replace teams</option><option value="append">Add to teams</option></Select></Field>
+              <Field label="Mode"><Select value={adv.mode} onValueChange={(v) => setAdv({ ...adv, mode: v as "replace" | "append" })} options={[{ value: "replace", label: "Replace teams" }, { value: "append", label: "Add to teams" }]} /></Field>
               <SmallButton type="submit" tone="gold" disabled={dirty}>Add qualifiers</SmallButton>
             </form>
           )}
@@ -168,11 +171,11 @@ function StageCard({ stage, stages, teams, matches, onChanged }: { stage: StageT
           {stage.format === "groups" && (
             <form onSubmit={generate} className="grid items-end gap-3 border-t border-white/10 pt-4 md:grid-cols-6">
               <p className="font-cond text-[11px] tracking-[0.25em] text-gold uppercase md:col-span-6"><Wand2 size={12} className="inline" /> Generate round-robin fixtures for every group</p>
-              <Field label="First match night"><Input type="date" required value={gen.startDate} onChange={(e) => setGen({ ...gen, startDate: e.target.value })} /></Field>
+              <Field label="First match night"><DatePicker value={gen.startDate} onChange={(v) => setGen({ ...gen, startDate: v })} placeholder="Pick a date" /></Field>
               <Field label="Kick-off times (IST)" hint="Games per night, comma separated"><Input value={gen.times} onChange={(e) => setGen({ ...gen, times: e.target.value })} /></Field>
               <Field label="Days between nights"><Input type="number" min={1} max={14} value={gen.daysBetween} onChange={(e) => setGen({ ...gen, daysBetween: Number(e.target.value) })} /></Field>
               <Field label="Venue"><Input value={gen.venue} onChange={(e) => setGen({ ...gen, venue: e.target.value })} /></Field>
-              <label className="flex items-center gap-2 pb-2 text-xs"><input type="checkbox" checked={gen.replace} onChange={(e) => setGen({ ...gen, replace: e.target.checked })} />Replace existing fixtures</label>
+              <div className="flex items-end pb-2"><Checkbox checked={gen.replace} onCheckedChange={(v) => setGen({ ...gen, replace: v })} label="Replace existing fixtures" /></div>
               <SmallButton type="submit" tone="primary">Generate</SmallButton>
             </form>
           )}
@@ -186,6 +189,7 @@ function StageCard({ stage, stages, teams, matches, onChanged }: { stage: StageT
 
 function DeleteFixtures({ matches, stageCount, onDone }: { matches: PublicMatch[]; stageCount: number; onDone: () => void }) {
   const toast = useToast();
+  const dialog = useDialog();
   const [includePlayed, setIncludePlayed] = useState(false);
   const [removeStages, setRemoveStages] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -198,12 +202,16 @@ function DeleteFixtures({ matches, stageCount, onDone }: { matches: PublicMatch[
     const what = `${count} match(es)${removeStages ? ` and ${stageCount} stage(s)` : ""}`;
     let confirmText: string | undefined;
     if (includePlayed) {
-      const typed = prompt(`This deletes ${what}, including ${played} played match(es) with their results, goals, cards and stats. This can't be undone.
-
-Type DELETE to continue.`);
-      if (typed !== "DELETE") { if (typed !== null) toast("Nothing deleted. You need to type DELETE exactly.", "info"); return; }
+      const typed = await dialog.prompt({
+        title: `Delete ${what}?`,
+        message: `This includes ${played} played match(es) with their results, goals, cards and stats. It can't be undone.\n\nType DELETE to continue.`,
+        requireText: "DELETE",
+        confirmLabel: "Delete everything",
+        tone: "danger",
+      });
+      if (typed === null) return;
       confirmText = typed;
-    } else if (!confirm(`Delete ${what}? This can't be undone.`)) return;
+    } else if (!(await dialog.confirm({ title: `Delete ${what}?`, message: "This can't be undone.", confirmLabel: "Delete", tone: "danger" }))) return;
     setBusy(true);
     try {
       const r = await api<{ deleted: number; kept: number; stagesRemoved: number }>("/api/admin/matches", { method: "DELETE", body: { includePlayed, removeStages, confirm: confirmText } });
@@ -222,14 +230,8 @@ Type DELETE to continue.`);
         This season has <b className="text-cream">{matches.length}</b> match(es): {unplayed} not played yet, {played} started or finished.
       </p>
       <div className="mt-3 space-y-2 text-sm">
-        <label className="flex items-start gap-2">
-          <input type="checkbox" className="mt-1" checked={includePlayed} onChange={(e) => setIncludePlayed(e.target.checked)} />
-          <span>Include played matches <span className="text-cream/50">(their results, goals, cards and player stats are deleted too)</span></span>
-        </label>
-        <label className="flex items-start gap-2">
-          <input type="checkbox" className="mt-1" checked={removeStages} onChange={(e) => setRemoveStages(e.target.checked)} />
-          <span>Also remove the {stageCount} stage(s) and their groups <span className="text-cream/50">(start the format from scratch)</span></span>
-        </label>
+        <Checkbox checked={includePlayed} onCheckedChange={setIncludePlayed} label="Include played matches" description="Their results, goals, cards and player stats are deleted too." />
+        <Checkbox checked={removeStages} onCheckedChange={setRemoveStages} label={`Also remove the ${stageCount} stage(s) and their groups`} description="Start the format from scratch." />
       </div>
       {blocked && <p className="mt-2 text-xs text-[#ff8a9a]">Stages can only be removed together with played matches. Tick &quot;Include played matches&quot; too.</p>}
       <div className="mt-4">
@@ -245,6 +247,7 @@ Type DELETE to continue.`);
 
 export default function AdminFixtures() {
   const toast = useToast();
+  const dialog = useDialog();
   const [stages, setStages] = useState<StageT[]>([]);
   const [matches, setMatches] = useState<PublicMatch[]>([]);
   const [teams, setTeams] = useState<TeamLite[]>([]);
@@ -282,6 +285,7 @@ export default function AdminFixtures() {
 
   async function addMatch(e: FormEvent) {
     e.preventDefault();
+    if (!one.homeTeamId || !one.awayTeamId || !one.kickoffAt) { toast("Choose both teams and the kick-off", "info"); return; }
     try {
       await api("/api/admin/matches", {
         body: {
@@ -297,7 +301,7 @@ export default function AdminFixtures() {
   }
 
   async function remove(m: PublicMatch) {
-    if (!confirm(`Delete ${teamName(m.homeTeamId)} v ${teamName(m.awayTeamId)}?`)) return;
+    if (!(await dialog.confirm({ title: "Delete this match?", message: `${teamName(m.homeTeamId)} v ${teamName(m.awayTeamId)}`, confirmLabel: "Delete", tone: "danger" }))) return;
     try { await api(`/api/admin/matches/${m._id}`, { method: "DELETE" }); load(); } catch (err) { toast((err as Error).message, "error"); }
   }
 
@@ -315,13 +319,11 @@ export default function AdminFixtures() {
         <form onSubmit={addStage} className="grid items-end gap-3 md:grid-cols-6">
           <Field label="Name"><Input value={newStage.name} onChange={(e) => setNewStage({ ...newStage, name: e.target.value })} placeholder="Group stage / Super 6 / Knockout" /></Field>
           <Field label="Format">
-            <Select value={newStage.format} onChange={(e) => setNewStage({ ...newStage, format: e.target.value as "groups" | "knockout" })}>
-              <option value="groups">Groups (round robin + table)</option><option value="knockout">Knockout (matches added by hand)</option>
-            </Select>
+            <Select value={newStage.format} onValueChange={(v) => setNewStage({ ...newStage, format: v as "groups" | "knockout" })} options={[{ value: "groups", label: "Groups (round robin + table)" }, { value: "knockout", label: "Knockout (matches added by hand)" }]} />
           </Field>
           {newStage.format === "groups" && <>
             <Field label="Number of groups"><Input type="number" min={1} max={16} value={newStage.groupCount} onChange={(e) => setNewStage({ ...newStage, groupCount: Number(e.target.value) })} /></Field>
-            <Field label="Rounds"><Select value={newStage.legs} onChange={(e) => setNewStage({ ...newStage, legs: Number(e.target.value) as 1 | 2 })}><option value={1}>Single round</option><option value={2}>Home and away</option></Select></Field>
+            <Field label="Rounds"><Select value={String(newStage.legs)} onValueChange={(v) => setNewStage({ ...newStage, legs: Number(v) as 1 | 2 })} options={[{ value: "1", label: "Single round" }, { value: "2", label: "Home and away" }]} /></Field>
             <Field label="Teams going through per group" hint="Highlighted in tables"><Input type="number" min={0} max={16} value={newStage.qualifyPerGroup} onChange={(e) => setNewStage({ ...newStage, qualifyPerGroup: Number(e.target.value) })} /></Field>
           </>}
           <SmallButton type="submit" tone="primary">Add stage</SmallButton>
@@ -337,22 +339,20 @@ export default function AdminFixtures() {
         <Panel title="Add a match by hand">
           <form onSubmit={addMatch} className="grid gap-3 md:grid-cols-4">
             <Field label="Stage">
-              <Select value={one.stageId} onChange={(e) => { const st = stages.find((s) => s._id === e.target.value); setOne({ ...one, stageId: e.target.value, groupId: st?.groups.length === 1 ? st.groups[0]._id : "", stage: st?.format === "knockout" ? "semi" : st ? "group" : "league" }); }}>
-                <option value="">No stage (league)</option>{stages.map((s) => <option key={s._id} value={s._id}>{s.name}</option>)}
-              </Select>
+              <Select value={one.stageId} onValueChange={(v) => { const st = stages.find((s) => s._id === v); setOne({ ...one, stageId: v, groupId: st?.groups.length === 1 ? st.groups[0]._id : "", stage: st?.format === "knockout" ? "semi" : st ? "group" : "league" }); }}
+                options={[{ value: "", label: "No stage (league)" }, ...stages.map((s) => ({ value: s._id, label: s.name }))]} />
             </Field>
             {chosenStage && (
               <Field label={chosenStage.format === "groups" ? "Group" : "Team list"}>
-                <Select value={one.groupId} onChange={(e) => setOne({ ...one, groupId: e.target.value })}>
-                  <option value="">{chosenStage.format === "groups" ? "Choose group" : "Any team"}</option>{chosenStage.groups.map((g) => <option key={g._id} value={g._id}>{g.name}</option>)}
-                </Select>
+                <Select value={one.groupId} onValueChange={(v) => setOne({ ...one, groupId: v })}
+                  options={[{ value: "", label: chosenStage.format === "groups" ? "Choose group" : "Any team" }, ...chosenStage.groups.map((g) => ({ value: g._id, label: g.name }))]} />
               </Field>
             )}
-            <Field label="Match type"><Select value={one.stage} onChange={(e) => setOne({ ...one, stage: e.target.value })}>{KINDS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select></Field>
+            <Field label="Match type"><Select value={one.stage} onValueChange={(v) => setOne({ ...one, stage: v })} options={KINDS.map(([v, l]) => ({ value: v, label: l }))} /></Field>
             <Field label="Label (optional)" hint="e.g. Semi-final 1, Group A · Matchday 3"><Input value={one.round} onChange={(e) => setOne({ ...one, round: e.target.value })} /></Field>
-            <Field label="Home"><Select required value={one.homeTeamId} onChange={(e) => setOne({ ...one, homeTeamId: e.target.value })}><option value="">Choose</option>{pickable.map((t) => <option key={t._id} value={t._id}>{t.name}</option>)}</Select></Field>
-            <Field label="Away"><Select required value={one.awayTeamId} onChange={(e) => setOne({ ...one, awayTeamId: e.target.value })}><option value="">Choose</option>{pickable.filter((t) => t._id !== one.homeTeamId).map((t) => <option key={t._id} value={t._id}>{t.name}</option>)}</Select></Field>
-            <Field label="Kick-off"><Input type="datetime-local" required value={one.kickoffAt} onChange={(e) => setOne({ ...one, kickoffAt: e.target.value })} /></Field>
+            <Field label="Home"><Select value={one.homeTeamId} onValueChange={(v) => setOne({ ...one, homeTeamId: v })} placeholder="Choose" options={pickable.map((t) => ({ value: t._id, label: t.name }))} /></Field>
+            <Field label="Away"><Select value={one.awayTeamId} onValueChange={(v) => setOne({ ...one, awayTeamId: v })} placeholder="Choose" options={pickable.filter((t) => t._id !== one.homeTeamId).map((t) => ({ value: t._id, label: t.name }))} /></Field>
+            <Field label="Kick-off"><DateTimePicker value={one.kickoffAt} onChange={(v) => setOne({ ...one, kickoffAt: v })} /></Field>
             <Field label="Matchday"><Input type="number" min={1} value={one.matchday} onChange={(e) => setOne({ ...one, matchday: Number(e.target.value) })} /></Field>
             <Field label="Venue"><Input value={one.venue} onChange={(e) => setOne({ ...one, venue: e.target.value })} /></Field>
             <div className="flex items-end md:col-span-3"><SmallButton type="submit" tone="primary">Add match</SmallButton></div>

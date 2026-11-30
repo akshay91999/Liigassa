@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { AdminHeader } from "@/Components/admin/AdminShell";
-import { Field, Input, Panel, SmallButton } from "@/Components/admin/fields";
+import { Checkbox, Field, Input, Panel, SmallButton, Textarea } from "@/Components/admin/fields";
+import { useDialog } from "@/Components/ui/form";
 import Uploader from "@/Components/admin/Uploader";
 import { Badge } from "@/Components/ui/primitives";
 import { useToast } from "@/Components/ui/Toast";
@@ -14,6 +15,7 @@ const EMPTY: Post = { title: "", excerpt: "", body: "", cover: "", published: fa
 
 export default function AdminNews() {
   const toast = useToast();
+  const dialog = useDialog();
   const [items, setItems] = useState<Post[]>([]);
   const [form, setForm] = useState<Post | null>(null);
 
@@ -50,9 +52,9 @@ export default function AdminNews() {
               </div>
             </Field>
             <Field label="Story" hint="Leave a blank line between paragraphs. Lines starting with ## become headings.">
-              <textarea rows={14} value={form.body} onChange={(e) => setForm({ ...form, body: e.target.value })} className="w-full border border-white/15 bg-ink px-3 py-2 text-sm outline-none focus:border-gold" />
+              <Textarea rows={14} value={form.body} onChange={(e) => setForm({ ...form, body: e.target.value })} />
             </Field>
-            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.published} onChange={(e) => setForm({ ...form, published: e.target.checked })} />Published (visible on the site)</label>
+            <Checkbox checked={form.published} onCheckedChange={(v) => setForm({ ...form, published: v })} label="Published (visible on the site)" />
             <div className="flex gap-2"><SmallButton tone="primary" onClick={save} disabled={form.title.length < 3}>Save</SmallButton><SmallButton onClick={() => setForm(null)}>Cancel</SmallButton></div>
           </div>
         </Panel>
@@ -66,7 +68,7 @@ export default function AdminNews() {
             <Badge color={p.published ? "#2fd18a" : "#a8a29a"}>{p.published ? "Published" : "Draft"}</Badge>
             {p.published && p.slug && <Link href={`/news/${p.slug}`} target="_blank" className="font-cond text-xs tracking-wider text-gold uppercase">View</Link>}
             <SmallButton onClick={() => setForm({ ...p, cover: p.cover ?? "" })}>Edit</SmallButton>
-            <SmallButton tone="danger" onClick={async () => { if (confirm("Delete this post?")) { await api(`/api/admin/news/${p._id}`, { method: "DELETE" }); load(); } }}>Delete</SmallButton>
+            <SmallButton tone="danger" onClick={async () => { if (await dialog.confirm({ title: "Delete this post?", message: "This can't be undone.", confirmLabel: "Delete", tone: "danger" })) { await api(`/api/admin/news/${p._id}`, { method: "DELETE" }); load(); } }}>Delete</SmallButton>
           </div>
         ))}
         {items.length === 0 && <p className="p-6 text-center text-cream/50">No posts yet.</p>}

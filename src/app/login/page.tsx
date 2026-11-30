@@ -7,6 +7,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { motion } from "framer-motion";
 import { CrestWatermark, LiigassaLogo } from "@/Components/ui/Brand";
 import { Button } from "@/Components/ui/primitives";
+import { Field, Input } from "@/Components/ui/form";
 
 function LoginForm() {
   const router = useRouter();
@@ -43,27 +44,12 @@ function LoginForm() {
 
   return (
     <form onSubmit={onSubmit} className="space-y-4" noValidate>
-      <label className="block">
-        <span className="font-cond text-xs tracking-[0.25em] text-muted uppercase">Email</span>
-        <input
-          type="email"
-          autoComplete="email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          placeholder="you@example.com"
-          className="mt-1 w-full border border-white/15 bg-ink px-4 py-3 text-cream outline-none focus:border-gold"
-        />
-      </label>
-      <label className="block">
-        <span className="font-cond text-xs tracking-[0.25em] text-muted uppercase">Password</span>
-        <input
-          type="password"
-          autoComplete="current-password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          className="mt-1 w-full border border-white/15 bg-ink px-4 py-3 text-cream outline-none focus:border-gold"
-        />
-      </label>
+      <Field label="Email">
+        <Input uiSize="lg" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" aria-invalid={!!error || undefined} />
+      </Field>
+      <Field label="Password">
+        <Input uiSize="lg" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} aria-invalid={!!error || undefined} />
+      </Field>
       {error && <p className="text-sm text-[#ff8a9a]" role="alert">{error}</p>}
       <Button type="submit" disabled={busy} className="w-full">
         {busy ? "Signing in…" : "Sign in"}

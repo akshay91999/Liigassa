@@ -6,6 +6,7 @@ import { AdminHeader } from "@/Components/admin/AdminShell";
 import { Field, Input, Panel, Select, SmallButton } from "@/Components/admin/fields";
 import { useToast } from "@/Components/ui/Toast";
 import Uploader from "@/Components/admin/Uploader";
+import { useDialog } from "@/Components/ui/form";
 import { api, inr, ApiError } from "@/lib/api-client";
 
 type Limit = { min: number; max: number };
@@ -23,6 +24,7 @@ const EMPTY = {
 
 export default function AdminTeams() {
   const toast = useToast();
+  const dialog = useDialog();
   const [teams, setTeams] = useState<TeamRow[]>([]);
   const [owners, setOwners] = useState<Owner[]>([]);
   const [editing, setEditing] = useState<string | "new" | null>(null);
@@ -59,7 +61,7 @@ export default function AdminTeams() {
   }
 
   async function remove(t: TeamRow) {
-    if (!confirm(`Delete ${t.name}? This can't be undone.`)) return;
+    if (!(await dialog.confirm({ title: `Delete ${t.name}?`, message: "This can't be undone.", confirmLabel: "Delete", tone: "danger" }))) return;
     try { await api(`/api/admin/teams/${t._id}`, { method: "DELETE" }); toast("Team deleted", "success"); load(); }
     catch (err) { toast((err as Error).message, "error"); }
   }
@@ -83,10 +85,8 @@ export default function AdminTeams() {
             <Field label="Squad min"><Input type="number" min={1} value={form.squadMin} onChange={(e) => setForm({ ...form, squadMin: +e.target.value })} /></Field>
             <Field label="Squad max" error={errors.squadMax?.[0]}><Input type="number" min={1} value={form.squadMax} onChange={(e) => setForm({ ...form, squadMax: +e.target.value })} /></Field>
             <Field label="Owner account">
-              <Select value={form.ownerUserId} onChange={(e) => setForm({ ...form, ownerUserId: e.target.value })}>
-                <option value="">No owner yet</option>
-                {owners.map((o) => <option key={o._id} value={o._id}>{o.name} ({o.email})</option>)}
-              </Select>
+              <Select value={form.ownerUserId} onValueChange={(v) => setForm({ ...form, ownerUserId: v })}
+                options={[{ value: "", label: "No owner yet" }, ...owners.map((o) => ({ value: o._id, label: `${o.name} (${o.email})` }))]} />
             </Field>
             <div className="md:col-span-3">
               <p className="mb-2 font-cond text-[11px] tracking-[0.25em] text-muted uppercase">Position limits (min / max)</p>

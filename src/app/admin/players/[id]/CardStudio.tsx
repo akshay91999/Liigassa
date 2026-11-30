@@ -7,7 +7,8 @@ import { ArrowLeft, Download, Loader2, RefreshCcw, Upload } from "lucide-react";
 import AiPhotoPanel from "./AiPhotoPanel";
 import AuctionCard, { type CardState } from "@/Components/cards/AuctionCard";
 import { AdminHeader } from "@/Components/admin/AdminShell";
-import { Field, Input, Panel, Select, SmallButton } from "@/Components/admin/fields";
+import { Field, Input, Panel, Select, Slider, SmallButton } from "@/Components/admin/fields";
+import { useDialog } from "@/Components/ui/form";
 import { useToast } from "@/Components/ui/Toast";
 import { api, readJson, statusMessage } from "@/lib/api-client";
 import { cardFilename, cardToPng, downloadDataUrl } from "@/lib/cardExport";
@@ -21,6 +22,7 @@ const DEFAULT_TF = { scale: 1, x: 0, y: 0, rotate: 0 };
 
 export default function CardStudio({ initial, team }: { initial: AdminPlayer; team: { name: string; primaryColor: string } | null }) {
   const toast = useToast();
+  const dialog = useDialog();
   const router = useRouter();
   const cardRef = useRef<HTMLDivElement>(null);
   const [p, setP] = useState(initial);
@@ -114,7 +116,7 @@ export default function CardStudio({ initial, team }: { initial: AdminPlayer; te
   }
 
   async function revertPhoto() {
-    if (!confirm("Go back to the player's original photo?")) return;
+    if (!(await dialog.confirm({ title: "Go back to the original photo?", message: "The AI photo is removed from the card.", confirmLabel: "Restore original" }))) return;
     setBusy("revert");
     try {
       const fd = new FormData();
@@ -185,10 +187,7 @@ export default function CardStudio({ initial, team }: { initial: AdminPlayer; te
   }
 
   const slider = (k: keyof typeof tf, label: string, min: number, max: number, step: number) => (
-    <label className="block">
-      <span className="flex justify-between font-cond text-[11px] tracking-[0.2em] text-muted uppercase"><span>{label}</span><span>{tf[k].toFixed(step < 1 ? 2 : 0)}</span></span>
-      <input type="range" min={min} max={max} step={step} value={tf[k]} onChange={(e) => setTf({ ...tf, [k]: Number(e.target.value) })} className="w-full accent-[#c8102e]" />
-    </label>
+    <Slider label={label} value={tf[k]} min={min} max={max} step={step} onValueChange={(v) => setTf({ ...tf, [k]: v })} format={(v) => v.toFixed(step < 1 ? 2 : 0)} />
   );
 
   return (
@@ -199,7 +198,7 @@ export default function CardStudio({ initial, team }: { initial: AdminPlayer; te
         subtitle={`${p.regNo ?? ""} · ${p.position} · ${ageFromDob(p.dob) ?? "?"} yrs · ${p.place} · ${p.status.replace("_", " ")}`}
         actions={<>
           {p.status !== "approved" && p.status !== "sold" && <SmallButton tone="primary" onClick={() => patch({ action: "approve" }, "Approved")}>Approve</SmallButton>}
-          {p.status !== "rejected" && p.status !== "sold" && <SmallButton tone="danger" onClick={() => patch({ action: "reject", rejectionReason: prompt("Reason shown to the player (optional)") ?? undefined }, "Rejected")}>Reject</SmallButton>}
+          {p.status !== "rejected" && p.status !== "sold" && <SmallButton tone="danger" onClick={async () => { const reason = await dialog.prompt({ title: `Reject ${p.fullname}?`, message: "Optional: a reason shown to the player.", placeholder: "e.g. Photo is not clear", confirmLabel: "Reject", tone: "danger", multiline: true }); if (reason !== null) patch({ action: "reject", rejectionReason: reason || undefined }, "Rejected"); }}>Reject</SmallButton>}
         </>}
       />
 
@@ -271,20 +270,17 @@ export default function CardStudio({ initial, team }: { initial: AdminPlayer; te
               <Field label="Name"><Input name="fullname" defaultValue={p.fullname} onChange={(e) => setP({ ...p, fullname: e.target.value })} /></Field>
               <Field label="Place"><Input name="place" defaultValue={p.place} onChange={(e) => setP({ ...p, place: e.target.value })} /></Field>
               <Field label="Position">
-                <Select name="position" defaultValue={p.position} onChange={(e) => setP({ ...p, position: e.target.value })}>
-                  {Object.values(POSITION_THEMES).map((t) => <option key={t.code}>{t.label}</option>)}
-                </Select>
+                <Select name="position" value={p.position} onValueChange={(v) => setP({ ...p, position: v })}
+                  options={Object.values(POSITION_THEMES).map((t) => ({ value: t.label, label: t.label }))} />
               </Field>
               <Field label="Foot">
-                <Select name="foot" defaultValue={p.foot ?? ""} onChange={(e) => setP({ ...p, foot: (e.target.value || null) as AdminPlayer["foot"] })}>
-                  <option value="">—</option><option>Right</option><option>Left</option><option>Both</option>
-                </Select>
+                <Select name="foot" value={p.foot ?? ""} onValueChange={(v) => setP({ ...p, foot: (v || null) as AdminPlayer["foot"] })}
+                  options={[{ value: "", label: "—" }, { value: "Right", label: "Right" }, { value: "Left", label: "Left" }, { value: "Both", label: "Both" }]} />
               </Field>
               <Field label="Base price ₹"><Input name="basePrice" type="number" min={0} step={500} defaultValue={p.basePrice ?? ""} onChange={(e) => setP({ ...p, basePrice: Number(e.target.value) })} /></Field>
               <Field label="Tier">
-                <Select name="tier" defaultValue={p.tier ?? ""}>
-                  <option value="">—</option><option value="marquee">Marquee</option><option value="A">A</option><option value="B">B</option><option value="C">C</option>
-                </Select>
+                <Select name="tier" value={p.tier ?? ""} onValueChange={(v) => setP({ ...p, tier: (v || null) as AdminPlayer["tier"] })}
+                  options={[{ value: "", label: "—" }, ...[{ value: "marquee", label: "Marquee" }, { value: "A", label: "Tier A" }, { value: "B", label: "Tier B" }, { value: "C", label: "Tier C" }]]} />
               </Field>
               <div className="col-span-2"><SmallButton type="submit" tone="primary">Save details</SmallButton></div>
             </form>

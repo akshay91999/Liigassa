@@ -4,6 +4,7 @@ import { fontVariables } from "./fonts";
 import Navbar from "@/Components/Navbar";
 import Footer from "@/Components/Footer";
 import { ToastProvider } from "@/Components/ui/Toast";
+import { DialogProvider } from "@/Components/ui/form";
 import { PwaRegister } from "@/Components/NotifyButton";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
@@ -15,7 +16,7 @@ export const metadata: Metadata = {
     template: "%s · Liigassa",
   },
   description:
-    "Anthoor's own football league, organised by Red Star Thaliyil since 1978. Register, follow the live player auction, fixtures, standings and stats.",
+    "Anthoor's own football league since 2025, organised by Red Star Thaliyil (est. 1978). Register, follow the live player auction, fixtures, standings and stats.",
   icons: {
     icon: "/Ligassalogopng.png",
     apple: "/Ligassalogopng.png",
@@ -36,10 +37,12 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     <html lang="en" className={fontVariables}>
       <body className="min-h-screen bg-ink text-cream antialiased">
         <ToastProvider>
+          <DialogProvider>
           <PwaRegister />
           <Navbar />
           <main>{children}</main>
           <Footer />
+          </DialogProvider>
         </ToastProvider>
       </body>
     </html>

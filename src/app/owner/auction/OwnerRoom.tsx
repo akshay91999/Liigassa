@@ -9,6 +9,7 @@ import AuctionStage from "@/Components/auction/AuctionStage";
 import LoadingPage from "@/Components/LoadingPage";
 import { LiigassaLogo } from "@/Components/ui/Brand";
 import { useToast } from "@/Components/ui/Toast";
+import { Input } from "@/Components/ui/form";
 import { useAuction, useTicker, type Snapshot } from "@/hooks/useAuction";
 import { api, ApiError, inr } from "@/lib/api-client";
 import { BID_ERROR_TEXT, POSITION_KEYS, stepFor, validateBid, type PositionKey } from "@/lib/auction/rules";
@@ -98,7 +99,7 @@ function BidPanel({ snap, teamId, serverNow, onBid }: { snap: Snapshot; teamId: 
               bid(n);
             }}
           >
-            <input type="number" inputMode="numeric" min={minNext} step={step} value={custom} onChange={(e) => setCustom(e.target.value)} placeholder={`Custom (min ${inr(minNext)})`} className="flex-1 border border-white/15 bg-ink px-3 py-2 text-sm outline-none focus:border-gold" />
+            <Input type="number" inputMode="numeric" min={minNext} step={step} value={custom} onChange={(e) => setCustom(e.target.value)} placeholder={`Custom (min ${inr(minNext)})`} className="flex-1" aria-label="Custom bid" />
             <button disabled={busy || !custom} className="bg-gold px-4 font-display text-sm tracking-wider text-ink uppercase disabled:opacity-40"><Gavel size={14} className="inline" /> Bid</button>
           </form>
           {blocked && blocked !== "already_leading" && (

@@ -5,7 +5,8 @@ import Link from "next/link";
 import { ArrowDown, ArrowUp, ExternalLink, Play, Pause, SkipForward, Gavel, Undo2, Ban, Flag, Shuffle, RotateCcw, Tv } from "lucide-react";
 import AuctionStage from "@/Components/auction/AuctionStage";
 import { AdminHeader } from "@/Components/admin/AdminShell";
-import { Field, Input, Panel, Select, SmallButton } from "@/Components/admin/fields";
+import { Checkbox, Field, Input, Panel, Select, SmallButton } from "@/Components/admin/fields";
+import { useDialog } from "@/Components/ui/form";
 import { Badge } from "@/Components/ui/primitives";
 import { useToast } from "@/Components/ui/Toast";
 import { secondsLeft, useAuction, useTicker } from "@/hooks/useAuction";
@@ -36,6 +37,7 @@ function PlayerRow({ p, children }: { p: PublicPlayer; children?: React.ReactNod
 
 export default function AdminAuctionConsole() {
   const toast = useToast();
+  const dialog = useDialog();
   const { snap, viewers, flash, serverNow, refresh } = useAuction();
   const now = useTicker(serverNow, 250);
   const [pools, setPools] = useState<Pools | null>(null);
@@ -105,9 +107,9 @@ export default function AdminAuctionConsole() {
         <SmallButton tone="primary" disabled={busy || !hasLot} onClick={() => cmd({ cmd: "close", force: true })}><Gavel size={12} className="inline" /> {snap.lot.leadingTeamId ? `Sell now ${inr(snap.lot.currentBid)}` : "Close (unsold)"}</SmallButton>
         <SmallButton disabled={busy || !hasLot} onClick={() => cmd({ cmd: "unsold" })}><Ban size={12} className="inline" /> Mark unsold</SmallButton>
         <SmallButton disabled={busy || !hasLot} onClick={() => cmd({ cmd: "skip" })}>Skip (back of queue)</SmallButton>
-        <SmallButton tone="danger" disabled={busy || hasLot || snap.recentSales.length === 0} onClick={() => confirm("Undo the last sale? The player returns to the front of the queue and the purse is refunded.") && cmd({ cmd: "undo_sale" }, "Last sale undone")}><Undo2 size={12} className="inline" /> Undo last sale</SmallButton>
+        <SmallButton tone="danger" disabled={busy || hasLot || snap.recentSales.length === 0} onClick={async () => (await dialog.confirm({ title: "Undo the last sale?", message: "The player returns to the front of the queue and the purse is refunded.", confirmLabel: "Undo sale", tone: "danger" })) && cmd({ cmd: "undo_sale" }, "Last sale undone")}><Undo2 size={12} className="inline" /> Undo last sale</SmallButton>
         <label className="ml-auto flex items-center gap-2 font-cond text-xs tracking-wider uppercase">
-          <input type="checkbox" checked={autoClose} onChange={(e) => setAutoClose(e.target.checked)} /> Auto-close at 0:00
+          <Checkbox checked={autoClose} onCheckedChange={setAutoClose} label="Auto-close at 0:00" />
         </label>
       </div>
 
@@ -118,12 +120,10 @@ export default function AdminAuctionConsole() {
         <Panel title="Manual sale">
           <p className="mb-3 text-xs text-cream/50">Use when a bid was agreed in the room but not entered online.</p>
           <div className="grid gap-2">
-            <Select value={force.teamId} onChange={(e) => setForce({ ...force, teamId: e.target.value })}>
-              <option value="">Choose team</option>
-              {snap.teams.map((t) => <option key={t._id} value={t._id}>{t.name} ({inr(t.purseRemaining)})</option>)}
-            </Select>
+            <Select value={force.teamId} onValueChange={(v) => setForce({ ...force, teamId: v })} placeholder="Choose team" aria-label="Team"
+              options={snap.teams.map((t) => ({ value: t._id, label: `${t.name} (${inr(t.purseRemaining)})` }))} />
             <Input type="number" min={0} step={500} placeholder="Amount ₹" value={force.amount} onChange={(e) => setForce({ ...force, amount: e.target.value })} />
-            <SmallButton tone="primary" disabled={busy || !hasLot || !force.teamId || !force.amount} onClick={() => confirm(`Sell ${snap.lot.player?.fullname} to ${snap.teams.find((t) => t._id === force.teamId)?.name} for ${inr(Number(force.amount))}?`) && cmd({ cmd: "sell", teamId: force.teamId, amount: Number(force.amount) }, "Sold")}>Sell current player</SmallButton>
+            <SmallButton tone="primary" disabled={busy || !hasLot || !force.teamId || !force.amount} onClick={async () => (await dialog.confirm({ title: `Sell ${snap.lot.player?.fullname}?`, message: `To ${snap.teams.find((t) => t._id === force.teamId)?.name} for ${inr(Number(force.amount))}.`, confirmLabel: "Sell" })) && cmd({ cmd: "sell", teamId: force.teamId, amount: Number(force.amount) }, "Sold")}>Sell current player</SmallButton>
           </div>
           <p className="mt-5 mb-2 font-cond text-[11px] tracking-[0.25em] text-muted uppercase">Adjust purse</p>
           <div className="space-y-1">
@@ -132,7 +132,7 @@ export default function AdminAuctionConsole() {
                 <span className="truncate">{t.name}</span>
                 <span className="flex items-center gap-1">
                   <span className="w-20 text-right font-display text-gold">{inr(t.purseRemaining)}</span>
-                  <button className="px-1.5 text-cream/50 hover:text-cream" aria-label={`Add to ${t.name} purse`} onClick={() => { const d = Number(prompt(`Add to ${t.name}'s purse (₹, negative to deduct)`)); if (d) cmd({ cmd: "adjust_purse", teamId: t._id, delta: d }, "Purse adjusted"); }}>±</button>
+                  <button className="px-1.5 text-cream/50 hover:text-cream" aria-label={`Add to ${t.name} purse`} onClick={async () => { const v = await dialog.prompt({ title: `Adjust ${t.name}'s purse`, message: "Amount in ₹ to add. Use a negative number to deduct.", inputType: "number", placeholder: "e.g. 10000 or -5000", confirmLabel: "Adjust" }); const d = Number(v); if (v && d) cmd({ cmd: "adjust_purse", teamId: t._id, delta: d }, "Purse adjusted"); }}>±</button>
                 </span>
               </div>
             ))}
@@ -142,10 +142,9 @@ export default function AdminAuctionConsole() {
         {/* queue */}
         <Panel title={`Queue (${pools?.queue.length ?? 0})`} actions={
           <div className="flex gap-1">
-            <Select value={order} onChange={(e) => setOrder(e.target.value as typeof order)} className="!w-auto !py-1 text-xs">
-              <option value="random">Random</option><option value="tier">By tier</option><option value="position">By position</option><option value="registration">By registration</option>
-            </Select>
-            <SmallButton disabled={busy || hasLot} onClick={() => confirm("Rebuild the queue from all approved players?") && cmd({ cmd: "build_queue", order, source: "approved" }, "Queue built")}><Shuffle size={12} className="inline" /> Build</SmallButton>
+            <Select value={order} onValueChange={(v) => setOrder(v as typeof order)} uiSize="sm" className="!w-40" aria-label="Queue order"
+              options={[{ value: "random", label: "Random" }, { value: "tier", label: "By tier" }, { value: "position", label: "By position" }, { value: "registration", label: "By registration" }]} />
+            <SmallButton disabled={busy || hasLot} onClick={async () => (await dialog.confirm({ title: "Rebuild the queue?", message: "Uses all approved players in the chosen order.", confirmLabel: "Build queue" })) && cmd({ cmd: "build_queue", order, source: "approved" }, "Queue built")}><Shuffle size={12} className="inline" /> Build</SmallButton>
           </div>
         }>
           {pools && pools.approvedNotQueued.length > 0 && (
@@ -171,7 +170,7 @@ export default function AdminAuctionConsole() {
           </ol>
           <div className="mt-4 flex items-end gap-2">
             <Field label="Cut base price by %"><Input type="number" min={0} max={90} value={cut} onChange={(e) => setCut(e.target.value)} /></Field>
-            <SmallButton tone="gold" disabled={busy || hasLot || !pools?.unsold.length} onClick={() => confirm(`Start round ${snap.round + 1} with ${pools?.unsold.length} unsold players?`) && cmd({ cmd: "reauction", basePriceCutPct: Number(cut) || 0 }, "Re-auction round started")}><RotateCcw size={12} className="inline" /> Re-auction</SmallButton>
+            <SmallButton tone="gold" disabled={busy || hasLot || !pools?.unsold.length} onClick={async () => (await dialog.confirm({ title: `Start round ${snap.round + 1}?`, message: `${pools?.unsold.length} unsold players go back into the queue${Number(cut) ? ` with base prices cut by ${cut}%` : ""}.`, confirmLabel: "Start round" })) && cmd({ cmd: "reauction", basePriceCutPct: Number(cut) || 0 }, "Re-auction round started")}><RotateCcw size={12} className="inline" /> Re-auction</SmallButton>
           </div>
         </Panel>
       </div>
@@ -198,7 +197,7 @@ export default function AdminAuctionConsole() {
             </div>
             <div className="mt-4 flex gap-2">
               <SmallButton tone="primary" disabled={busy} onClick={() => cmd({ cmd: "configure", ...cfg }, "Rules saved")}>Save rules</SmallButton>
-              <SmallButton tone="danger" disabled={busy || hasLot || snap.status === "ended"} onClick={() => confirm("End the auction for this season? Bidding closes for good.") && cmd({ cmd: "end" }, "Auction ended")}><Flag size={12} className="inline" /> End auction</SmallButton>
+              <SmallButton tone="danger" disabled={busy || hasLot || snap.status === "ended"} onClick={async () => (await dialog.confirm({ title: "End the auction?", message: "Bidding closes for good for this season.", confirmLabel: "End auction", tone: "danger" })) && cmd({ cmd: "end" }, "Auction ended")}><Flag size={12} className="inline" /> End auction</SmallButton>
             </div>
           </Panel>
         </div>

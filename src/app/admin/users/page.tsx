@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { AdminHeader } from "@/Components/admin/AdminShell";
 import { Field, Input, Panel, Select, SmallButton } from "@/Components/admin/fields";
 import { useToast } from "@/Components/ui/Toast";
+import { useDialog } from "@/Components/ui/form";
 import { api, ApiError } from "@/lib/api-client";
 
 interface UserRow { _id: string; name: string; email: string; phone: string | null; role: string; teamId: string | null; disabled: boolean }
@@ -11,6 +12,7 @@ interface TeamLite { _id: string; name: string }
 
 export default function AdminUsers() {
   const toast = useToast();
+  const dialog = useDialog();
   const [users, setUsers] = useState<UserRow[]>([]);
   const [teams, setTeams] = useState<TeamLite[]>([]);
   const EMPTY = { role: "owner" as "owner" | "admin", name: "", email: "", phone: "", password: "", teamId: "" };
@@ -45,13 +47,13 @@ export default function AdminUsers() {
   }
 
   async function toggle(u: UserRow) {
-    if (!u.disabled && u.role === "admin" && !confirm(`Disable admin ${u.name}? They'll be signed out immediately.`)) return;
+    if (!u.disabled && u.role === "admin" && !(await dialog.confirm({ title: `Disable admin ${u.name}?`, message: "They'll be signed out immediately.", confirmLabel: "Disable", tone: "danger" }))) return;
     try { await api(`/api/admin/users/${u._id}`, { method: "PATCH", body: { disabled: !u.disabled } }); load(); }
     catch (err) { toast((err as Error).message, "error"); }
   }
 
   async function resetPassword(u: UserRow) {
-    const password = prompt(`New password for ${u.name} (${u.role === "admin" ? 10 : 8}+ characters)`);
+    const password = await dialog.prompt({ title: `New password for ${u.name}`, message: `At least ${u.role === "admin" ? 10 : 8} characters. Share it with them privately.`, inputType: "text", confirmLabel: "Set password" });
     if (!password) return;
     try { await api(`/api/admin/users/${u._id}`, { method: "PATCH", body: { password } }); toast("Password updated", "success"); }
     catch (err) { toast((err as Error).message, "error"); }
@@ -77,10 +79,8 @@ export default function AdminUsers() {
           <Field label="Temporary password" error={errors.password?.[0]}><Input type="text" autoComplete="new-password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} /></Field>
           {form.role === "owner" && (
             <Field label="Team" error={errors.teamId?.[0]}>
-              <Select value={form.teamId} onChange={(e) => setForm({ ...form, teamId: e.target.value })}>
-                <option value="">Choose a team</option>
-                {teams.map((t) => <option key={t._id} value={t._id}>{t.name}</option>)}
-              </Select>
+              <Select value={form.teamId} onValueChange={(v) => setForm({ ...form, teamId: v })} placeholder="Choose a team"
+                options={teams.map((t) => ({ value: t._id, label: t.name }))} />
             </Field>
           )}
           <div className="md:col-span-5"><SmallButton type="submit" tone="primary">{form.role === "admin" ? "Create admin" : "Create owner"}</SmallButton></div>

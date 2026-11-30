@@ -4,7 +4,8 @@ import { use, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, ExternalLink } from "lucide-react";
 import { AdminHeader } from "@/Components/admin/AdminShell";
-import { Field, Input, Panel, Select, SmallButton } from "@/Components/admin/fields";
+import { Checkbox, DateTimePicker, Field, Input, Panel, Select, SmallButton, Textarea } from "@/Components/admin/fields";
+import { isoToLocalInput, localInputToIso, useDialog } from "@/Components/ui/form";
 import { useToast } from "@/Components/ui/Toast";
 import { api } from "@/lib/api-client";
 import type { PublicMatch } from "@/lib/public/data";
@@ -17,9 +18,32 @@ const EVENTS = [
   { type: "penalty_miss", label: "Penalty miss" }, { type: "yellow", label: "Yellow card" }, { type: "red", label: "Red card" }, { type: "sub", label: "Substitution" },
 ];
 
+const KIND_OPTIONS = [["group", "Group match"], ["league", "League match"], ["round16", "Round of 16"], ["quarter", "Quarter-final"], ["semi", "Semi-final"], ["third", "Third place"], ["final", "Final"], ["other", "Other"]].map(([value, label]) => ({ value, label }));
+
+function MatchDetails({ m, onSave }: { m: PublicMatch; onSave: (body: Record<string, unknown>) => void }) {
+  const [d, setD] = useState({ kickoffAt: isoToLocalInput(m.kickoffAt), venue: m.venue ?? "", matchday: m.matchday, stage: m.stage, round: m.round ?? "" });
+  return (
+    <form
+      className="grid gap-3 md:grid-cols-6"
+      onSubmit={(e) => {
+        e.preventDefault();
+        onSave({ kickoffAt: localInputToIso(d.kickoffAt) ?? undefined, venue: d.venue, matchday: Number(d.matchday) || 1, stage: d.stage, round: d.round });
+      }}
+    >
+      <Field label="Kick-off"><DateTimePicker value={d.kickoffAt} onChange={(v) => setD({ ...d, kickoffAt: v })} /></Field>
+      <Field label="Venue"><Input value={d.venue} onChange={(e) => setD({ ...d, venue: e.target.value })} /></Field>
+      <Field label="Matchday"><Input type="number" min={1} value={d.matchday} onChange={(e) => setD({ ...d, matchday: Number(e.target.value) })} /></Field>
+      <Field label="Match type"><Select value={d.stage} onValueChange={(v) => setD({ ...d, stage: v })} options={KIND_OPTIONS} /></Field>
+      <Field label="Label" hint="Overrides the automatic name"><Input value={d.round} onChange={(e) => setD({ ...d, round: e.target.value })} placeholder="Semi-final 1" /></Field>
+      <div className="flex items-end"><SmallButton type="submit" tone="primary">Save details</SmallButton></div>
+    </form>
+  );
+}
+
 export default function RunMatch({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const toast = useToast();
+  const dialog = useDialog();
   const [m, setM] = useState<PublicMatch | null>(null);
   const [players, setPlayers] = useState<PublicPlayer[]>([]);
   const [teams, setTeams] = useState<TeamLite[]>([]);
@@ -67,7 +91,7 @@ export default function RunMatch({ params }: { params: Promise<{ id: string }> }
         {m.status === "scheduled" && <SmallButton tone="primary" onClick={() => patch({ status: "live" }, "Kick-off!")}>Kick off</SmallButton>}
         {m.status === "live" && <SmallButton tone="gold" onClick={() => patch({ status: "ht" })}>Half time</SmallButton>}
         {m.status === "ht" && <SmallButton tone="primary" onClick={() => patch({ status: "live" })}>Second half</SmallButton>}
-        {(m.status === "live" || m.status === "ht") && <SmallButton tone="danger" onClick={() => confirm("Blow the final whistle?") && patch({ status: "ft" }, "Full time")}>Full time</SmallButton>}
+        {(m.status === "live" || m.status === "ht") && <SmallButton tone="danger" onClick={async () => (await dialog.confirm({ title: "Blow the final whistle?", message: "The result counts toward the table and stats.", confirmLabel: "Full time" })) && patch({ status: "ft" }, "Full time")}>Full time</SmallButton>}
         {m.status === "ft" && <SmallButton onClick={() => patch({ status: "live" })}>Reopen</SmallButton>}
         {m.status === "scheduled" && <SmallButton onClick={() => patch({ status: "postponed" })}>Postpone</SmallButton>}
         {m.status === "postponed" && <SmallButton onClick={() => patch({ status: "scheduled" })}>Reschedule</SmallButton>}
@@ -75,33 +99,7 @@ export default function RunMatch({ params }: { params: Promise<{ id: string }> }
 
       <div className="mb-6">
         <Panel title={`Match details · ${matchLabel(m)}`}>
-          <form
-            key={m.version}
-            className="grid gap-3 md:grid-cols-6"
-            onSubmit={(e) => {
-              e.preventDefault();
-              const fd = new FormData(e.currentTarget);
-              const ko = String(fd.get("kickoffAt") || "");
-              patch({
-                kickoffAt: ko ? new Date(ko).toISOString() : undefined,
-                venue: String(fd.get("venue") ?? ""),
-                matchday: Number(fd.get("matchday")) || 1,
-                stage: String(fd.get("stage")),
-                round: String(fd.get("round") ?? ""),
-              }, "Match details saved");
-            }}
-          >
-            <Field label="Kick-off"><Input name="kickoffAt" type="datetime-local" defaultValue={new Date(new Date(m.kickoffAt).getTime() - new Date(m.kickoffAt).getTimezoneOffset() * 60000).toISOString().slice(0, 16)} /></Field>
-            <Field label="Venue"><Input name="venue" defaultValue={m.venue ?? ""} /></Field>
-            <Field label="Matchday"><Input name="matchday" type="number" min={1} defaultValue={m.matchday} /></Field>
-            <Field label="Match type">
-              <Select name="stage" defaultValue={m.stage}>
-                {[["group", "Group match"], ["league", "League match"], ["round16", "Round of 16"], ["quarter", "Quarter-final"], ["semi", "Semi-final"], ["third", "Third place"], ["final", "Final"], ["other", "Other"]].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-              </Select>
-            </Field>
-            <Field label="Label" hint="Overrides the automatic name"><Input name="round" defaultValue={m.round ?? ""} placeholder="Semi-final 1" /></Field>
-            <div className="flex items-end"><SmallButton type="submit" tone="primary">Save details</SmallButton></div>
-          </form>
+          <MatchDetails key={m.version} m={m} onSave={(body) => patch(body, "Match details saved")} />
         </Panel>
       </div>
 
@@ -116,16 +114,15 @@ export default function RunMatch({ params }: { params: Promise<{ id: string }> }
               setEv({ ...ev, minute: "", playerId: "", assistPlayerId: "", note: "" });
             }}
           >
-            <Field label="Type"><Select value={ev.type} onChange={(e) => setEv({ ...ev, type: e.target.value })}>{EVENTS.map((x) => <option key={x.type} value={x.type}>{x.label}</option>)}</Select></Field>
+            <Field label="Type"><Select value={ev.type} onValueChange={(v) => setEv({ ...ev, type: v })} options={EVENTS.map((x) => ({ value: x.type, label: x.label }))} /></Field>
             <Field label="Minute"><Input type="number" min={0} max={130} value={ev.minute} onChange={(e) => setEv({ ...ev, minute: e.target.value })} /></Field>
             <Field label={ev.type === "own_goal" ? "Goal credited to" : "Team"}>
-              <Select value={sideTeam} onChange={(e) => setEv({ ...ev, teamId: e.target.value, playerId: "", assistPlayerId: "" })}>
-                <option value={m.homeTeamId}>{name(m.homeTeamId)}</option><option value={m.awayTeamId}>{name(m.awayTeamId)}</option>
-              </Select>
+              <Select value={sideTeam} onValueChange={(v) => setEv({ ...ev, teamId: v, playerId: "", assistPlayerId: "" })}
+                options={[{ value: m.homeTeamId, label: name(m.homeTeamId) }, { value: m.awayTeamId, label: name(m.awayTeamId) }]} />
             </Field>
-            <Field label="Player"><Select value={ev.playerId} onChange={(e) => setEv({ ...ev, playerId: e.target.value })}><option value="">—</option>{squad.map((p) => <option key={p._id} value={p._id}>{p.fullname}</option>)}</Select></Field>
+            <Field label="Player"><Select value={ev.playerId} onValueChange={(v) => setEv({ ...ev, playerId: v })} options={[{ value: "", label: "—" }, ...squad.map((p) => ({ value: p._id, label: p.fullname }))]} /></Field>
             {(ev.type === "goal" || ev.type === "sub") && (
-              <Field label={ev.type === "sub" ? "Player coming on" : "Assist"}><Select value={ev.assistPlayerId} onChange={(e) => setEv({ ...ev, assistPlayerId: e.target.value })}><option value="">—</option>{squad.filter((p) => p._id !== ev.playerId).map((p) => <option key={p._id} value={p._id}>{p.fullname}</option>)}</Select></Field>
+              <Field label={ev.type === "sub" ? "Player coming on" : "Assist"}><Select value={ev.assistPlayerId} onValueChange={(v) => setEv({ ...ev, assistPlayerId: v })} options={[{ value: "", label: "—" }, ...squad.filter((p) => p._id !== ev.playerId).map((p) => ({ value: p._id, label: p.fullname }))]} /></Field>
             )}
             <Field label="Note"><Input value={ev.note} onChange={(e) => setEv({ ...ev, note: e.target.value })} /></Field>
             <div className="col-span-2"><SmallButton type="submit" tone="primary">Add</SmallButton></div>
@@ -143,18 +140,21 @@ export default function RunMatch({ params }: { params: Promise<{ id: string }> }
         <Panel title="Awards and report">
           <div className="grid gap-3">
             <Field label="Player of the match">
-              <Select value={m.motmPlayerId ?? ""} onChange={(e) => patch({ motmPlayerId: e.target.value || null }, "Saved")}>
-                <option value="">—</option>
-                {players.map((p) => <option key={p._id} value={p._id}>{p.fullname} ({name(p.teamId!)})</option>)}
-              </Select>
+              <Select value={m.motmPlayerId ?? ""} onValueChange={(v) => patch({ motmPlayerId: v || null }, "Saved")}
+                options={[{ value: "", label: "—" }, ...players.map((p) => ({ value: p._id, label: `${p.fullname} (${name(p.teamId!)})` }))]} />
             </Field>
-            <Field label="Clean sheets (goalkeepers)" hint="Hold Ctrl/Cmd to pick both keepers">
-              <Select multiple value={m.cleanSheetKeepers} onChange={(e) => patch({ cleanSheetKeepers: Array.from(e.target.selectedOptions).map((o) => o.value) }, "Saved")} className="h-24">
-                {keepers.map((p) => <option key={p._id} value={p._id}>{p.fullname} ({name(p.teamId!)})</option>)}
-              </Select>
-            </Field>
+            <div>
+              <p className="font-cond text-[11px] tracking-[0.25em] text-muted uppercase">Clean sheets (goalkeepers)</p>
+              <div className="mt-2 space-y-2">
+                {keepers.map((p) => (
+                  <Checkbox key={p._id} checked={m.cleanSheetKeepers.includes(p._id)} label={`${p.fullname} (${name(p.teamId!)})`}
+                    onCheckedChange={(on) => patch({ cleanSheetKeepers: on ? [...m.cleanSheetKeepers, p._id] : m.cleanSheetKeepers.filter((k) => k !== p._id) }, "Saved")} />
+                ))}
+                {keepers.length === 0 && <p className="text-xs text-cream/40">No goalkeepers in these squads yet.</p>}
+              </div>
+            </div>
             <Field label="Match report" hint="Blank line between paragraphs">
-              <textarea value={report} onChange={(e) => setReport(e.target.value)} rows={8} className="w-full border border-white/15 bg-ink px-3 py-2 text-sm outline-none focus:border-gold" />
+              <Textarea value={report} onChange={(e) => setReport(e.target.value)} rows={8} />
             </Field>
             <div><SmallButton tone="primary" onClick={() => patch({ report }, "Report saved")}>Save report</SmallButton></div>
           </div>

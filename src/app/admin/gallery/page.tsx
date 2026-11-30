@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { X } from "lucide-react";
 import { AdminHeader } from "@/Components/admin/AdminShell";
-import { Field, Input, Panel, SmallButton } from "@/Components/admin/fields";
+import { Checkbox, Field, Input, Panel, SmallButton } from "@/Components/admin/fields";
+import { useDialog } from "@/Components/ui/form";
 import Uploader from "@/Components/admin/Uploader";
 import { useToast } from "@/Components/ui/Toast";
 import { api } from "@/lib/api-client";
@@ -14,6 +15,7 @@ const EMPTY: AlbumT = { title: "", seasonName: "Season 3", photos: [], published
 
 export default function AdminGallery() {
   const toast = useToast();
+  const dialog = useDialog();
   const [items, setItems] = useState<AlbumT[]>([]);
   const [form, setForm] = useState<AlbumT | null>(null);
 
@@ -41,7 +43,7 @@ export default function AdminGallery() {
           <div className="grid gap-3 md:grid-cols-3">
             <Field label="Title"><Input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="Matchday 1" /></Field>
             <Field label="Season"><Input value={form.seasonName} onChange={(e) => setForm({ ...form, seasonName: e.target.value })} /></Field>
-            <label className="flex items-end gap-2 pb-2 text-sm"><input type="checkbox" checked={form.published} onChange={(e) => setForm({ ...form, published: e.target.checked })} />Published</label>
+            <div className="flex items-end pb-2"><Checkbox checked={form.published} onCheckedChange={(v) => setForm({ ...form, published: v })} label="Published" /></div>
           </div>
           <div className="mt-4"><Uploader folder="gallery" multiple label="Add photos" onDone={(fs) => setForm((f) => f && { ...f, photos: [...f.photos, ...fs] })} /></div>
           <div className="mt-4 grid grid-cols-3 gap-2 md:grid-cols-6">
@@ -50,7 +52,7 @@ export default function AdminGallery() {
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={p.url} alt="" className="aspect-square w-full object-cover" />
                 <button aria-label="Remove photo" onClick={() => setForm({ ...form, photos: form.photos.filter((_, j) => j !== i) })} className="absolute top-1 right-1 bg-ink/80 p-1 opacity-0 group-hover:opacity-100"><X size={12} /></button>
-                <input value={p.caption ?? ""} placeholder="Caption" onChange={(e) => { const ps = [...form.photos]; ps[i] = { ...p, caption: e.target.value }; setForm({ ...form, photos: ps }); }} className="mt-1 w-full bg-ink px-1 text-xs outline-none" />
+                <Input uiSize="sm" value={p.caption ?? ""} placeholder="Caption" onChange={(e) => { const ps = [...form.photos]; ps[i] = { ...p, caption: e.target.value }; setForm({ ...form, photos: ps }); }} className="mt-1 w-full bg-ink px-1 text-xs outline-none" />
               </div>
             ))}
           </div>
@@ -67,7 +69,7 @@ export default function AdminGallery() {
               <p className="text-xs text-cream/50">{a.seasonName} · {a.photos.length} photos · {a.published ? "Published" : "Hidden"}</p>
               <div className="mt-3 flex gap-2">
                 <SmallButton onClick={() => setForm(a)}>Edit</SmallButton>
-                <SmallButton tone="danger" onClick={async () => { if (confirm(`Delete ${a.title}? Photos stay in Cloudinary.`)) { await api(`/api/admin/albums/${a._id}`, { method: "DELETE" }); load(); } }}>Delete</SmallButton>
+                <SmallButton tone="danger" onClick={async () => { if (await dialog.confirm({ title: `Delete ${a.title}?`, message: "The album is removed from the site. Photos stay in Cloudinary.", confirmLabel: "Delete", tone: "danger" })) { await api(`/api/admin/albums/${a._id}`, { method: "DELETE" }); load(); } }}>Delete</SmallButton>
               </div>
             </div>
           </div>

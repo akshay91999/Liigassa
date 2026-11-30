@@ -8,8 +8,8 @@ import { BrushNet, CrestWatermark, Scribble } from "@/Components/ui/Brand";
 
 const TIMELINE = [
   { year: "1978", title: "Red Star Thaliyil", text: "The club that organises Liigassa is founded in Thaliyil." },
-  { year: "Season 1", title: "Liigassa kicks off", text: "Anthoor's local league is born: teams, a trophy and nights under the floodlights." },
-  { year: "Season 2", title: "Bigger and louder", text: "More teams, more matches, bigger crowds under the lights." },
+  { year: "2025", title: "Liigassa kicks off", text: "Season 1: Anthoor's local league is born, with teams, a trophy and nights under the floodlights. United FC Anthoor lift the first title." },
+  { year: "Season 2", title: "Bigger and louder", text: "More teams, more matches, bigger crowds under the lights. Turbo Strikers are crowned champions." },
   { year: "Season 3", title: "The live auction", text: "Players register online, get their own auction card and go under the hammer live." },
 ];
 
@@ -38,7 +38,7 @@ export default function AboutPage() {
       <section className="relative overflow-hidden px-4 py-20 md:px-6">
         <CrestWatermark className="absolute -right-24 top-10 w-[520px] rotate-12" opacity={0.04} />
         <div className="relative mx-auto max-w-4xl">
-          <TornTitle eyebrow="The story" title="Since 1978" />
+          <TornTitle eyebrow="The story" title="Since 2025" />
           <ol className="relative mt-12 border-l-2 border-crimson/50 pl-8">
             {TIMELINE.map((t, i) => (
               <motion.li key={t.year} initial={{ opacity: 0, x: -30 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true }} transition={{ delay: i * 0.1 }} className="relative mb-12 last:mb-0">

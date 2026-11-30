@@ -43,7 +43,7 @@ describe("automatic database setup", () => {
     expect(s1?.photos).toHaveLength(19);
     expect(s1?.seasonName).toBe("Season 1");
     const pastSeasons = await Season.find({ isCurrent: false }).sort({ number: 1 }).lean();
-    expect(pastSeasons.map((x) => [x.name, x.championName ?? null])).toEqual([["Season 1", "United FC Anthoor"], ["Season 2", null]]);
+    expect(pastSeasons.map((x) => [x.name, x.championName ?? null])).toEqual([["Season 1", "United FC Anthoor"], ["Season 2", "Turbo Strikers"]]);
     expect((await Season.findOne({ isCurrent: true }).lean())?.number).toBe(3);
     const old = await Player.findOne({ email: "k@x.test" }).lean();
     expect(old).toMatchObject({ position: "Goalkeeper", status: "pending", regNo: "LG-0001" });
