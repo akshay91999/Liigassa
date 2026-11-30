@@ -5,7 +5,7 @@ import Link from "next/link";
 import { motion, useScroll, useTransform } from "framer-motion";
 import { useRef } from "react";
 import { ArrowRight, Gavel, Trophy } from "lucide-react";
-import AuctionCard from "@/Components/cards/AuctionCard";
+import PlayerCarousel from "./PlayerCarousel";
 import MatchCard, { Crest, StandingsTable } from "@/Components/league/MatchCard";
 import TornTitle from "@/Components/ui/TornTitle";
 import { Button, Countdown, StatTile, Floodlights } from "@/Components/ui/primitives";
@@ -136,29 +136,7 @@ export default function HomeView({ data }: { data: Data | null }) {
 
       {/* featured cards */}
       {data && data.featured.length > 0 && (
-        <section className="relative overflow-hidden py-12">
-          <div className="mx-auto max-w-7xl px-4 md:px-6">
-            <div className="flex flex-wrap items-end justify-between gap-4">
-              <TornTitle eyebrow="The pool" title="Meet the players" />
-              <Link href="/players" className="font-cond text-sm tracking-[0.2em] text-gold uppercase hover:underline">All players →</Link>
-            </div>
-          </div>
-          <div className="mt-8 flex snap-x snap-mandatory gap-5 overflow-x-auto px-4 pb-4 md:px-[max(1.5rem,calc((100vw-80rem)/2+1.5rem))]">
-            {data.featured.map((p, i) => (
-              <motion.div
-                key={p._id}
-                initial={{ opacity: 0, y: 40 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ delay: i * 0.06 }}
-                whileHover={{ y: -8, rotate: -0.6 }}
-                className="w-[85vw] max-w-[560px] shrink-0 snap-start"
-              >
-                <AuctionCard player={p} state={p.status === "sold" ? "sold" : "approved"} soldTo={p.teamId ? teams[p.teamId]?.name : null} animate={false} />
-              </motion.div>
-            ))}
-          </div>
-        </section>
+        <PlayerCarousel players={data.featured} total={data.counts.approved} teamName={(id) => (id ? teams[id]?.name ?? null : null)} />
       )}
 
       {/* fixtures + table */}

@@ -185,6 +185,10 @@ body {
   pointer-events: none;
 }
 
+/* Horizontal carousels: keep swipe/scroll, hide the bar. */
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+
 /* Long lists: let the browser skip rendering cards that are off screen. */
 .cv-auto {
   content-visibility: auto;
