@@ -17,4 +17,6 @@ export const seasonSchema = z.object({
   championName: z.string().trim().max(80).optional().default(""),
   runnerUpName: z.string().trim().max(80).optional().default(""),
   notes: z.string().trim().max(500).optional().default(""),
+  heroImage: z.string().trim().max(500).refine((v) => !v || v.startsWith("/") || /^https:\/\//.test(v), "Use an uploaded image or an https:// link").optional().default(""),
+  heroCaption: z.string().trim().max(80).optional().default(""),
 });

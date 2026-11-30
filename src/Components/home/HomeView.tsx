@@ -25,15 +25,28 @@ function Hero({ data }: { data: Data | null }) {
   const target = season?.auctionAt && new Date(season.auctionAt) > new Date() ? season.auctionAt
     : season?.kickoffAt && new Date(season.kickoffAt) > new Date() ? season.kickoffAt : null;
   const auctionLive = data?.auctionStatus === "live" || data?.auctionStatus === "paused";
+  const hero = data?.hero ?? { image: "/previousseason/prevseason2.jpeg", caption: "Season 1 champions · United FC Anthoor" };
 
   return (
     <section ref={ref} className="relative min-h-[100svh] overflow-hidden bg-ink">
-      {/* right: floodlit video panel */}
-      <div className="absolute inset-0">
-        <video autoPlay muted loop playsInline poster="/previousseason/prevseason10.jpeg" className="absolute top-1/2 left-1/2 h-auto min-h-full w-auto min-w-full -translate-x-1/2 -translate-y-1/2 rotate-270 object-cover opacity-60">
-          <source src="/videos/hero-bg.mp4" type="video/mp4" />
-        </video>
-        <div className="absolute inset-0 bg-gradient-to-l from-transparent via-ink/50 to-ink" />
+      {/* right: floodlit photo (champions with the trophy), slowly drifting in */}
+      <div className="absolute inset-0" aria-hidden>
+        <div className="absolute inset-y-0 right-0 w-full overflow-hidden md:w-[64%]">
+          <Image
+            src={hero.image}
+            alt=""
+            fill
+            priority
+            sizes="(max-width: 768px) 100vw, 64vw"
+            unoptimized={!(hero.image.startsWith("/") || hero.image.startsWith("https://res.cloudinary.com/"))}
+            className="hero-drift object-cover"
+            style={{ objectPosition: "62% 38%" }}
+          />
+          {/* floodlight bloom from the top, darkness at the foot, blend into the panel on the left */}
+          <div className="absolute inset-0 bg-[radial-gradient(55%_45%_at_62%_0%,rgb(255_236_180/0.28),transparent_70%)] mix-blend-screen" />
+          <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/10 to-ink/50" />
+          <div className="absolute inset-0 hidden bg-gradient-to-r from-ink via-ink/30 to-transparent md:block" />
+        </div>
         <div className="grain absolute inset-0" />
       </div>
       <Floodlights />
@@ -43,7 +56,7 @@ function Hero({ data }: { data: Data | null }) {
         initial={{ x: "-100%" }}
         animate={{ x: 0 }}
         transition={{ duration: 0.9, ease: [0.7, 0, 0.2, 1] }}
-        className="crumple absolute inset-y-0 left-0 w-full md:w-[58%]"
+        className="crumple absolute inset-y-0 left-0 w-full opacity-[0.86] md:w-[58%] md:opacity-100"
         style={{ background: "radial-gradient(120% 90% at 25% 20%, #d8283f, #6e0717)", clipPath: "polygon(0 0,100% 0,93% 14%,98% 28%,90% 42%,96% 56%,88% 70%,95% 84%,86% 100%,0 100%)" }}
       >
         <CrestWatermark className="absolute top-[18%] -left-10 w-[70%] max-w-[560px] -rotate-12" opacity={0.2} />
@@ -89,6 +102,18 @@ function Hero({ data }: { data: Data | null }) {
           <Button href="/auction" variant={auctionLive ? "primary" : "ghost"}>{auctionLive ? <><span className="h-2 w-2 animate-pulse-dot rounded-full bg-white" />Watch auction live</> : <>The auction <ArrowRight size={16} /></>}</Button>
         </motion.div>
       </motion.div>
+
+      {/* torn-paper caption on the photo */}
+      {hero.caption && (
+        <motion.p
+          initial={{ opacity: 0, y: 16, rotate: 0 }}
+          animate={{ opacity: 1, y: 0, rotate: -2 }}
+          transition={{ delay: 1.6, type: "spring", stiffness: 140, damping: 14 }}
+          className={`grid-paper torn absolute right-6 z-10 hidden max-w-[30%] px-4 py-2 text-right font-cond text-sm tracking-[0.18em] text-ink uppercase md:block ${auctionLive ? "bottom-20" : "bottom-10"}`}
+        >
+          <span className="text-crimson">★</span> {hero.caption}
+        </motion.p>
+      )}
 
       {auctionLive && (
         <Link href="/auction" className="absolute inset-x-0 bottom-0 z-20 flex items-center justify-center gap-3 bg-crimson py-3 font-display text-sm tracking-[0.25em] text-white uppercase hover:bg-[#e0213f]">

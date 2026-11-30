@@ -8,6 +8,7 @@ import { isoToLocalInput, localInputToIso, useDialog } from "@/Components/ui/for
 import { Badge } from "@/Components/ui/primitives";
 import { useToast } from "@/Components/ui/Toast";
 import { api } from "@/lib/api-client";
+import Uploader from "@/Components/admin/Uploader";
 
 interface SeasonRow {
   _id?: string;
@@ -22,6 +23,8 @@ interface SeasonRow {
   championName?: string;
   runnerUpName?: string;
   notes?: string;
+  heroImage?: string;
+  heroCaption?: string;
   isCurrent?: boolean;
 }
 
@@ -47,6 +50,23 @@ function SeasonForm({ initial, onSave, onCancel }: { initial: SeasonRow; onSave:
       <Field label="Registration closes"><DateTimePicker value={isoToLocalInput(s.registrationCloseAt)} onChange={(v) => set("registrationCloseAt", localInputToIso(v))} placeholder="Not set" defaultTime="23:55" /></Field>
       <div className="flex items-end pb-2"><Checkbox checked={s.registrationOpen} onCheckedChange={(v) => set("registrationOpen", v)} label="Registration open" /></div>
       <div className="md:col-span-2"><Field label="Notes"><Input value={s.notes ?? ""} onChange={(e) => set("notes", e.target.value)} /></Field></div>
+      <div className="grid gap-3 border-t border-white/10 pt-3 md:col-span-4 md:grid-cols-[160px_1fr_1fr]">
+        <div className="relative aspect-[4/3] overflow-hidden border border-white/10 bg-ink-3">
+          {/* eslint-disable-next-line @next/next/no-img-element -- admin preview */}
+          <img src={s.heroImage || "/previousseason/prevseason2.jpeg"} alt="Home page photo preview" className="h-full w-full object-cover" />
+          {!s.heroImage && <span className="absolute inset-x-0 bottom-0 bg-ink/80 px-2 py-1 text-[10px] text-cream/70">Default photo</span>}
+        </div>
+        <Field label="Home page photo" hint="Landscape works best: players, the trophy, the floodlights. Used on the home page while this is the current season.">
+          <div className="flex gap-2">
+            <Input value={s.heroImage ?? ""} onChange={(e) => set("heroImage", e.target.value)} placeholder="Default Season 1 photo" />
+            <Uploader folder="gallery" label="Upload" onDone={([f]) => set("heroImage", f.url)} />
+            {s.heroImage && <SmallButton onClick={() => set("heroImage", "")}>Default</SmallButton>}
+          </div>
+        </Field>
+        <Field label="Photo caption" hint="Shown on a torn-paper tag on the photo. Leave empty to hide.">
+          <Input value={s.heroCaption ?? ""} onChange={(e) => set("heroCaption", e.target.value)} placeholder={s.heroImage ? "e.g. Season 2 champions · Turbo Strikers" : "Season 1 champions · United FC Anthoor"} maxLength={80} />
+        </Field>
+      </div>
       <div className="flex gap-2 md:col-span-4">
         <SmallButton tone="primary" onClick={() => onSave(s)}>Save season</SmallButton>
         <SmallButton onClick={onCancel}>Cancel</SmallButton>

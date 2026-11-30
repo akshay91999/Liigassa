@@ -17,6 +17,9 @@ export interface ISeason extends Document {
   championName?: string;
   runnerUpName?: string;
   notes?: string;
+  /** Home page hero photo (falls back to a Season 1 floodlit trophy photo). */
+  heroImage?: string;
+  heroCaption?: string;
   isCurrent: boolean;
 }
 
@@ -34,6 +37,8 @@ const SeasonSchema = new Schema<ISeason>(
     championName: { type: String, trim: true },
     runnerUpName: { type: String, trim: true },
     notes: { type: String, trim: true },
+    heroImage: { type: String, trim: true },
+    heroCaption: { type: String, trim: true },
     isCurrent: { type: Boolean, default: false, index: true },
   },
   { timestamps: true }

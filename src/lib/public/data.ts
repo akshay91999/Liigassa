@@ -20,6 +20,8 @@ export const getSeasonAndTeams = cache(async () => {
       registrationCloseAt: season.registrationCloseAt?.toISOString() ?? null,
       auctionAt: season.auctionAt?.toISOString() ?? null,
       kickoffAt: season.kickoffAt?.toISOString() ?? null,
+      heroImage: season.heroImage || null,
+      heroCaption: season.heroCaption || null,
     },
     teams: teams.map((t) => ({
       _id: String(t._id), name: t.name, slug: t.slug, crest: t.crest, primaryColor: t.primaryColor,
@@ -127,11 +129,17 @@ export async function getHomeData() {
     standings: homeTable(league, teams.map((t) => t._id), results, names),
     auctionStatus: session?.status ?? "setup",
     champion: prevChampion ? { team: prevChampion.championName!, season: prevChampion.name } : null,
+    hero: season.heroImage
+      ? { image: season.heroImage, caption: season.heroCaption }
+      // Default: Season 1's champions with the trophy, under the floodlights.
+      : { image: DEFAULT_HERO, caption: season.heroCaption ?? "Season 1 champions · United FC Anthoor" },
     galleryPhotos,
     sponsors: sponsors.map((x) => ({ name: x.name, logo: x.logo, url: x.url ?? null, tier: x.tier })),
     news: news.map((n) => ({ slug: n.slug, title: n.title, excerpt: n.excerpt, cover: n.cover ?? null, publishedAt: n.publishedAt?.toISOString() ?? null })),
   };
 }
+
+export const DEFAULT_HERO = "/previousseason/prevseason2.jpeg";
 
 /** Six photos from the newest published album (falls back to the bundled Season 1 photos). */
 async function latestGalleryPhotos(): Promise<string[]> {
