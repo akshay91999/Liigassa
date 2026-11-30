@@ -3,7 +3,7 @@ import {
   extendDeadline, maxAffordable, minNextBid, reserveNeeded, shuffle, stepFor, validateBid,
   type LotState, type TeamState,
 } from "@/lib/auction/rules";
-import { placeByFace, placeBySubject, alphaBounds, anchorToBottom, keepInside, TARGET, CANVAS_H, CANVAS_W } from "@/lib/photo/layout";
+import { placeByFace, placeBySubject, alphaBounds, anchorToBottom, keepInside, keepHeadIn, pickFace, TARGET, CANVAS_H, CANVAS_W } from "@/lib/photo/layout";
 import { ageFromDob, playerRegistrationSchema } from "@/lib/validation/player";
 
 const INC = [
@@ -145,6 +145,29 @@ describe("photo layout", () => {
     const subject = { x: 200, y: 60, w: 500, h: 1400 };
     const p = placeByFace(face);
     expect(anchorToBottom(p, subject)).toEqual(p);
+  });
+  it("ignores gloves/hands detected as a bigger 'face' and keeps the head on the card", () => {
+    // Waist-up goalkeeper, arms crossed: real face near the top, gloves mid-chest (bigger box).
+    const subject = { x: 100, y: 40, w: 800, h: 1160 };
+    const head = { x: 420, y: 90, w: 160, h: 190 };
+    const gloves = { x: 300, y: 560, w: 420, h: 260 };
+    const picked = pickFace([{ box: gloves, score: 0.71 }, { box: head, score: 0.95 }], subject);
+    expect(picked).toEqual(head);
+    const p = keepHeadIn(keepInside(anchorToBottom(placeByFace(picked!), subject), subject), subject);
+    expect(subject.y * p.scale + p.dy).toBeGreaterThanOrEqual(0); // top of the hair is inside the canvas
+  });
+  it("never lets the top of the player run off the canvas, even with a wrong face box", () => {
+    const subject = { x: 100, y: 40, w: 800, h: 1160 };
+    const wrong = placeByFace({ x: 300, y: 560, w: 420, h: 260 }); // gloves taken as the face
+    expect(subject.y * wrong.scale + wrong.dy).toBeLessThan(0); // the old result: head cut off
+    const p = keepHeadIn(wrong, subject);
+    expect(subject.y * p.scale + p.dy).toBeCloseTo(0.025 * CANVAS_H);
+    expect(p.scale).toBe(wrong.scale);
+  });
+  it("skips low-confidence and low-down detections", () => {
+    const subject = { x: 0, y: 0, w: 1000, h: 1000 };
+    expect(pickFace([{ box: { x: 400, y: 700, w: 200, h: 200 }, score: 0.9 }], subject)).toBeNull();
+    expect(pickFace([{ box: { x: 400, y: 100, w: 200, h: 200 }, score: 0.3 }], subject)).toBeNull();
   });
   it("falls back to anchoring the subject to the bottom", () => {
     const p = placeBySubject({ x: 0, y: 100, w: 400, h: 600 });

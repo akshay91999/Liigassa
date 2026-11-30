@@ -10,7 +10,7 @@
  */
 import type { FaceDetector, ImageSegmenter } from "@mediapipe/tasks-vision";
 import { encodeTransparent } from "./compress";
-import { CANVAS_H, CANVAS_W, alphaBounds, anchorToBottom, keepInside, placeByFace, placeBySubject, type Box } from "./layout";
+import { CANVAS_H, CANVAS_W, alphaBounds, anchorToBottom, keepHeadIn, keepInside, pickFace, placeByFace, placeBySubject, type Box } from "./layout";
 
 const WASM_BASE = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3/wasm";
 const SEGMENTER_MODEL =
@@ -136,22 +136,21 @@ export async function makeCutout(file: Blob): Promise<CutoutResult> {
     subject = { x: 0, y: 0, w: src.width, h: src.height };
   }
 
-  const faces = face.detect(src).detections.filter((d) => d.boundingBox);
-  if (faces.length === 0) warnings.push("no_face");
-  if (faces.length > 1) warnings.push("multiple_faces");
-  const main = faces.sort(
-    (a, b) => b.boundingBox!.width * b.boundingBox!.height - a.boundingBox!.width * a.boundingBox!.height
-  )[0];
+  const candidates = face.detect(src).detections
+    .filter((d) => d.boundingBox)
+    .map((d) => ({
+      box: { x: d.boundingBox!.originX, y: d.boundingBox!.originY, w: d.boundingBox!.width, h: d.boundingBox!.height },
+      score: d.categories?.[0]?.score ?? 1,
+    }));
+  const main = pickFace(candidates, subject);
+  if (!main) warnings.push("no_face");
+  // Only warn about a second person when another confident face sits at head height too.
+  if (candidates.filter((c) => c.score >= 0.5 && c.box.y + c.box.h / 2 <= subject.y + subject.h * 0.5).length > 1) warnings.push("multiple_faces");
 
-  const placement = main?.boundingBox
-    ? keepInside(anchorToBottom(placeByFace({
-        x: main.boundingBox.originX,
-        y: main.boundingBox.originY,
-        w: main.boundingBox.width,
-        // BlazeFace boxes stop at the hairline; extend upward so hair fits the target.
-        h: main.boundingBox.height,
-      }), subject), subject)
-    : placeBySubject(subject);
+  const placement = keepHeadIn(
+    main ? keepInside(anchorToBottom(placeByFace(main), subject), subject) : placeBySubject(subject),
+    subject,
+  );
 
   const out = document.createElement("canvas");
   out.width = CANVAS_W;

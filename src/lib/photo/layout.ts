@@ -82,6 +82,36 @@ export function keepInside(p: Placement, subject: Box, margin = 0.015 * CANVAS_W
   return out;
 }
 
+export interface FaceCandidate {
+  box: Box;
+  score: number;
+}
+
+/**
+ * Pick the player's real face from the detector's results. The detector sometimes reports
+ * hands, goalkeeper gloves or a crest as a "face", and those are often bigger than the
+ * head — so never trust size. Keep confident boxes in the upper half of the body and take
+ * the highest one (the head sits above the hands in a standing shot).
+ */
+export function pickFace(faces: FaceCandidate[], subject: Box): Box | null {
+  const upperLimit = subject.y + subject.h * 0.5;
+  const valid = faces.filter((f) => f.score >= 0.5 && f.box.h > 0 && f.box.y + f.box.h / 2 <= upperLimit);
+  if (!valid.length) return null;
+  valid.sort((a, b) => (a.box.y + a.box.h / 2) - (b.box.y + b.box.h / 2));
+  return valid[0].box;
+}
+
+/**
+ * Never cut the head: if the top of the player (hair) lands above the canvas, slide the
+ * photo down until it fits with a little headroom. Anything pushed past the bottom edge is
+ * simply the lower body, which the card fades out anyway.
+ */
+export function keepHeadIn(p: Placement, subject: Box, headroom = 0.025 * CANVAS_H): Placement {
+  const top = p.dy + subject.y * p.scale;
+  if (top >= headroom) return p;
+  return { ...p, dy: p.dy + (headroom - top) };
+}
+
 /**
  * Fallback when no face is found: fit the visible subject (alpha bounds)
  * into the canvas, centred horizontally and anchored to the bottom edge.
