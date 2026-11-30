@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { connectDB } from "@/lib/mongodb";
 import Player from "@/models/Player";
 import { getMatches, getSeasonAndTeams } from "@/lib/public/data";
-import { publicPlayer } from "@/lib/serialize";
+import { publicPlayer, PUBLIC_PLAYER_FIELDS } from "@/lib/serialize";
 import SquadView from "./SquadView";
 
 export const revalidate = 60;
@@ -26,7 +26,7 @@ export default async function TeamPage({ params }: { params: Promise<{ slug: str
   if (!team) notFound();
   await connectDB();
   const [players, matches] = await Promise.all([
-    Player.find({ teamId: team._id, status: "sold" }).sort({ soldPrice: -1 }).lean(),
+    Player.find({ teamId: team._id, status: "sold" }).select(PUBLIC_PLAYER_FIELDS).sort({ soldPrice: -1 }).lean(),
     getMatches(season.id),
   ]);
   const teamMatches = matches.filter((m) => m.homeTeamId === team._id || m.awayTeamId === team._id);

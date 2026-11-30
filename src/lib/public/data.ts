@@ -6,7 +6,7 @@ import { Team, currentSeason, Season } from "@/models/League";
 import { Match } from "@/models/Match";
 import { AuctionSession } from "@/models/Auction";
 import { Album, News, Sponsor } from "@/models/Content";
-import { publicPlayer } from "@/lib/serialize";
+import { publicPlayer, PUBLIC_PLAYER_FIELDS } from "@/lib/serialize";
 import { computeStandings, computeLeaderboards, topN } from "@/lib/league";
 
 export const getSeasonAndTeams = cache(async () => {
@@ -69,11 +69,12 @@ export function serializeMatch(m: Record<string, any>): PublicMatch {
   };
 }
 
-export async function getMatches(seasonId: string) {
+/** All matches of a season. Wrapped in React `cache` so one render asks the database once. */
+export const getMatches = cache(async (seasonId: string) => {
   await connectDB();
   const ms = await Match.find({ seasonId }).sort({ kickoffAt: 1 }).lean();
   return ms.map(serializeMatch);
-}
+});
 
 export async function getStandings(seasonId: string, teamIds: string[], names: Record<string, string>) {
   const ms = await getMatches(seasonId);
@@ -89,28 +90,30 @@ export async function getLeaders(seasonId: string, n = 10) {
     motm: topN(lb.motm, n), yellows: topN(lb.yellows, n), reds: topN(lb.reds, n),
   };
   Object.values(boards).forEach((b) => b.forEach((x) => ids.add(x.id)));
-  const players = await Player.find({ _id: { $in: [...ids] } }).lean();
+  const players = ids.size ? await Player.find({ _id: { $in: [...ids] } }).select(PUBLIC_PLAYER_FIELDS).lean() : [];
   const byId = Object.fromEntries(players.map((p) => [String(p._id), publicPlayer(p)]));
   return { boards, players: byId };
 }
 
 export async function getPublicPlayers(filter: Record<string, unknown> = {}) {
   await connectDB();
-  const ps = await Player.find({ status: { $in: PUBLIC_STATUSES }, ...filter }).sort({ createdAt: -1 }).lean();
+  const ps = await Player.find({ status: { $in: PUBLIC_STATUSES }, ...filter }).select(PUBLIC_PLAYER_FIELDS).sort({ createdAt: -1 }).lean();
   return ps.map(publicPlayer);
 }
 
 export async function getHomeData() {
   const { season, teams } = await getSeasonAndTeams();
-  const [registered, approved, featured, matches, session, prevChampion, sponsors, news] = await Promise.all([
-    Player.countDocuments({}),
+  const [registered, approved, featured, matches, session, prevChampion, sponsors, news, galleryPhotos, league] = await Promise.all([
+    Player.estimatedDocumentCount(),
     Player.countDocuments({ status: { $in: PUBLIC_STATUSES } }),
-    Player.find({ status: { $in: PUBLIC_STATUSES } }).sort({ soldPrice: -1, createdAt: -1 }).limit(8).lean(),
+    Player.find({ status: { $in: PUBLIC_STATUSES } }).select(PUBLIC_PLAYER_FIELDS).sort({ soldPrice: -1, createdAt: -1 }).limit(8).lean(),
     getMatches(season.id),
     AuctionSession.findOne({ seasonId: season.id }).select("status").lean(),
     Season.findOne({ isCurrent: false, championName: { $nin: [null, ""] } }).sort({ number: -1 }).select("name championName").lean(),
     Sponsor.find({ active: true }).sort({ order: 1, name: 1 }).lean(),
     News.find({ published: true }).sort({ publishedAt: -1 }).limit(3).select("slug title excerpt cover publishedAt").lean(),
+    latestGalleryPhotos(),
+    getLeagueView().catch(() => null),
   ]);
   const names = Object.fromEntries(teams.map((t) => [t._id, t.name]));
   const results = matches.filter((m) => m.status === "ft");
@@ -121,10 +124,10 @@ export async function getHomeData() {
     featured: featured.map(publicPlayer),
     upcoming: matches.filter((m) => m.status === "scheduled" || m.status === "live" || m.status === "ht").slice(0, 4),
     latest: results.slice(-3).reverse(),
-    standings: await homeTable(teams.map((t) => t._id), results, names),
+    standings: homeTable(league, teams.map((t) => t._id), results, names),
     auctionStatus: session?.status ?? "setup",
     champion: prevChampion ? { team: prevChampion.championName!, season: prevChampion.name } : null,
-    galleryPhotos: await latestGalleryPhotos(),
+    galleryPhotos,
     sponsors: sponsors.map((x) => ({ name: x.name, logo: x.logo, url: x.url ?? null, tier: x.tier })),
     news: news.map((n) => ({ slug: n.slug, title: n.title, excerpt: n.excerpt, cover: n.cover ?? null, publishedAt: n.publishedAt?.toISOString() ?? null })),
   };
@@ -132,7 +135,7 @@ export async function getHomeData() {
 
 /** Six photos from the newest published album (falls back to the bundled Season 1 photos). */
 async function latestGalleryPhotos(): Promise<string[]> {
-  const album = await Album.findOne({ published: true, "photos.0": { $exists: true } }).sort({ seasonName: -1, createdAt: -1 }).select("photos").lean();
+  const album = await Album.findOne({ published: true, "photos.0": { $exists: true } }).sort({ seasonName: -1, createdAt: -1 }).select({ photos: { $slice: 6 } }).lean();
   const urls = album?.photos.map((p) => p.url).filter(Boolean) ?? [];
   return urls.length ? urls.slice(0, 6) : [10, 3, 7, 12, 16, 5].map((n) => `/previousseason/prevseason${n}.jpeg`);
 }
@@ -184,14 +187,9 @@ export async function getFullStats(seasonId: string) {
 const normalizePos = (p: string) => (p === "Keeper" ? "Goalkeeper" : p);
 
 /** Home page mini table: the latest group table with results, else the plain league table. */
-async function homeTable(teamIds: string[], results: PublicMatch[], names: Record<string, string>) {
-  try {
-    const { tables } = await getLeagueView();
-    const played = tables.filter((t) => t.rows.some((r) => r.played > 0));
-    const pick = played[played.length - 1];
-    if (pick && pick.key !== "league") return pick.rows.slice(0, 5);
-  } catch {
-    /* fall through to the plain table */
-  }
+function homeTable(league: { tables: LeagueTable[] } | null, teamIds: string[], results: PublicMatch[], names: Record<string, string>) {
+  const played = league?.tables.filter((t) => t.rows.some((r) => r.played > 0)) ?? [];
+  const pick = played[played.length - 1];
+  if (pick && pick.key !== "league") return pick.rows.slice(0, 5);
   return computeStandings(teamIds, results.filter((m) => !m.stageId), names).slice(0, 5);
 }

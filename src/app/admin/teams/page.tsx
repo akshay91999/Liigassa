@@ -24,6 +24,7 @@ const EMPTY = {
 
 export default function AdminTeams() {
   const toast = useToast();
+  const [loaded, setLoaded] = useState(false);
   const dialog = useDialog();
   const [teams, setTeams] = useState<TeamRow[]>([]);
   const [owners, setOwners] = useState<Owner[]>([]);
@@ -37,7 +38,7 @@ export default function AdminTeams() {
     setOwners(d.owners);
   }, []);
   // eslint-disable-next-line react-hooks/set-state-in-effect -- loads server data; state is set when the response arrives
-  useEffect(() => { load().catch((e) => toast(e.message, "error")); }, [load, toast]);
+  useEffect(() => { load().catch((e) => toast(e.message, "error")).finally(() => setLoaded(true)); }, [load, toast]);
 
   function edit(t?: TeamRow) {
     setErrors({});
@@ -71,7 +72,7 @@ export default function AdminTeams() {
 
   return (
     <div>
-      <AdminHeader title="Teams" subtitle="Purses, squad sizes and position limits used by the auction" actions={<SmallButton tone="primary" onClick={() => edit()}>Add team</SmallButton>} />
+      <AdminHeader loading={!loaded} skeleton="cards" title="Teams" subtitle="Purses, squad sizes and position limits used by the auction" actions={<SmallButton tone="primary" onClick={() => edit()}>Add team</SmallButton>} />
 
       {editing && (
         <Panel title={editing === "new" ? "New team" : "Edit team"}>

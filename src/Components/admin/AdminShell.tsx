@@ -8,6 +8,7 @@ import {
   Images, ScrollText, UserCog, LogOut, Menu, X, ExternalLink,
 } from "lucide-react";
 import { LiigassaLogo } from "@/Components/ui/Brand";
+import { AdminSkeleton } from "@/Components/ui/Loaders";
 
 const NAV = [
   { href: "/admin", label: "Dashboard", Icon: LayoutDashboard },
@@ -86,8 +87,13 @@ export default function AdminShell({ name, children }: { name: string; children:
   );
 }
 
-export function AdminHeader({ title, subtitle, actions }: { title: string; subtitle?: string; actions?: ReactNode }) {
+export function AdminHeader({ title, subtitle, actions, loading, skeleton = "list" }: {
+  title: string; subtitle?: string; actions?: ReactNode;
+  /** While true, a skeleton shaped like the page body shows under the header. */
+  loading?: boolean; skeleton?: "list" | "table" | "cards" | "form";
+}) {
   return (
+    <>
     <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div>
         <h1 className="font-display text-3xl tracking-wide text-cream uppercase md:text-4xl">{title}</h1>
@@ -95,5 +101,7 @@ export function AdminHeader({ title, subtitle, actions }: { title: string; subti
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
     </div>
+    {loading && <AdminSkeleton variant={skeleton} />}
+    </>
   );
 }

@@ -5,6 +5,7 @@ import { NextResponse } from "next/server";
 import { SESSION_COOKIE, verifySession, type SessionPayload } from "./session";
 import { connectDB } from "./mongodb";
 import { describeServerError } from "./server-errors";
+import { refreshPublicPages } from "./revalidate";
 import User, { type Role } from "@/models/User";
 
 /**
@@ -46,7 +47,13 @@ export async function requireRole(...roles: Role[]): Promise<SessionPayload> {
 export function withAuth<A extends unknown[]>(handler: (...args: A) => Promise<Response>) {
   return async (...args: A): Promise<Response> => {
     try {
-      return await handler(...args);
+      const res = await handler(...args);
+      // Any successful change made by an admin or a player shows on the public site at once.
+      const req = args[0];
+      if (res.ok && req instanceof Request && req.method !== "GET" && /^\/api\/(admin|me)(\/|$)/.test(new URL(req.url).pathname)) {
+        refreshPublicPages();
+      }
+      return res;
     } catch (e) {
       if (e instanceof AuthError) return NextResponse.json({ error: e.message }, { status: e.status });
       if (e instanceof HttpError) return NextResponse.json({ error: e.message, ...e.extra }, { status: e.status });

@@ -247,6 +247,7 @@ function DeleteFixtures({ matches, stageCount, onDone }: { matches: PublicMatch[
 
 export default function AdminFixtures() {
   const toast = useToast();
+  const [loaded, setLoaded] = useState(false);
   const dialog = useDialog();
   const [stages, setStages] = useState<StageT[]>([]);
   const [matches, setMatches] = useState<PublicMatch[]>([]);
@@ -265,7 +266,7 @@ export default function AdminFixtures() {
     setTeams(t.teams);
   }, []);
   // eslint-disable-next-line react-hooks/set-state-in-effect -- loads server data; state is set when the response arrives
-  useEffect(() => { load().catch((e) => toast(e.message, "error")); }, [load, toast]);
+  useEffect(() => { load().catch((e) => toast(e.message, "error")).finally(() => setLoaded(true)); }, [load, toast]);
 
   const teamName = (id: string) => teams.find((t) => t._id === id)?.name ?? "?";
   const groupName = useMemo(() => new Map(stages.flatMap((s) => s.groups.map((g) => [g._id, g.name] as const))), [stages]);
@@ -309,7 +310,7 @@ export default function AdminFixtures() {
 
   return (
     <div>
-      <AdminHeader
+      <AdminHeader loading={!loaded} skeleton="list"
         title="Fixtures and results"
         subtitle="Build the tournament in stages: groups, super rounds, knockouts. Add any match by hand."
         actions={<SmallButton onClick={() => downloadFixturesPdf({ matches, teams, stages })}><FileDown size={12} className="inline" /> Fixtures PDF</SmallButton>}
@@ -332,7 +333,7 @@ export default function AdminFixtures() {
 
       <div className="mt-6 space-y-4">
         {stages.map((s) => <StageCard key={s._id + s.groups.map((g) => g._id + g.teamIds.join()).join()} stage={s} stages={stages} teams={teams} matches={matches} onChanged={load} />)}
-        {stages.length === 0 && <p className="border border-dashed border-white/15 p-6 text-center text-sm text-cream/50">No stages yet. Add a group stage, a knockout, or both. Matches without a stage still show as a plain league.</p>}
+        {loaded && stages.length === 0 && <p className="border border-dashed border-white/15 p-6 text-center text-sm text-cream/50">No stages yet. Add a group stage, a knockout, or both. Matches without a stage still show as a plain league.</p>}
       </div>
 
       <div className="mt-6">
@@ -386,7 +387,7 @@ export default function AdminFixtures() {
                 </td>
               </tr>
             ))}
-            {shown.length === 0 && <tr><td colSpan={7} className="p-6 text-center text-cream/50">No matches here yet.</td></tr>}
+            {loaded && shown.length === 0 && <tr><td colSpan={7} className="p-6 text-center text-cream/50">No matches here yet.</td></tr>}
           </tbody>
         </table>
       </div>

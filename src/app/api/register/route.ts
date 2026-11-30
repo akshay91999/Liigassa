@@ -1,3 +1,4 @@
+import { refreshPublicPages } from "@/lib/revalidate";
 import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { connectDB } from "@/lib/mongodb";
@@ -33,7 +34,8 @@ export async function POST(req: NextRequest) {
 
     const parsed = playerRegistrationSchema.safeParse(raw);
     if (!parsed.success) {
-      return NextResponse.json(
+      refreshPublicPages(); // registration counts on the home page
+    return NextResponse.json(
         { error: "Check the highlighted fields", fieldErrors: parsed.error.flatten().fieldErrors },
         { status: 400 }
       );

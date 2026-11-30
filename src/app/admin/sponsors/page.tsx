@@ -13,13 +13,14 @@ const EMPTY: Sponsor = { name: "", logo: "", url: "", tier: "partner", order: 0,
 
 export default function AdminSponsors() {
   const toast = useToast();
+  const [loaded, setLoaded] = useState(false);
   const dialog = useDialog();
   const [items, setItems] = useState<Sponsor[]>([]);
   const [form, setForm] = useState<Sponsor>(EMPTY);
 
   const load = useCallback(async () => setItems((await api<{ items: Sponsor[] }>("/api/admin/sponsors")).items), []);
   // eslint-disable-next-line react-hooks/set-state-in-effect -- loads server data; state is set when the response arrives
-  useEffect(() => { load().catch((e) => toast(e.message, "error")); }, [load, toast]);
+  useEffect(() => { load().catch((e) => toast(e.message, "error")).finally(() => setLoaded(true)); }, [load, toast]);
 
   async function save() {
     try {
@@ -34,7 +35,7 @@ export default function AdminSponsors() {
 
   return (
     <div>
-      <AdminHeader title="Sponsors" subtitle="Shown on the home page, footer and the auction big screen" />
+      <AdminHeader loading={!loaded} skeleton="cards" title="Sponsors" subtitle="Shown on the home page, footer and the auction big screen" />
       <Panel title={form._id ? "Edit sponsor" : "Add sponsor"}>
         <div className="grid gap-3 md:grid-cols-6">
           <Field label="Name"><Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>

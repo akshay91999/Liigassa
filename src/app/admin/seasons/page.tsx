@@ -57,13 +57,14 @@ function SeasonForm({ initial, onSave, onCancel }: { initial: SeasonRow; onSave:
 
 export default function AdminSeasons() {
   const toast = useToast();
+  const [loaded, setLoaded] = useState(false);
   const dialog = useDialog();
   const [seasons, setSeasons] = useState<SeasonRow[]>([]);
   const [editing, setEditing] = useState<string | "new" | null>(null);
 
   const load = useCallback(async () => setSeasons((await api<{ seasons: SeasonRow[] }>("/api/admin/seasons")).seasons), []);
   // eslint-disable-next-line react-hooks/set-state-in-effect -- loads server data; state is set when the response arrives
-  useEffect(() => { load().catch((e) => toast(e.message, "error")); }, [load, toast]);
+  useEffect(() => { load().catch((e) => toast(e.message, "error")).finally(() => setLoaded(true)); }, [load, toast]);
 
   async function save(s: SeasonRow) {
     try {
@@ -92,7 +93,7 @@ export default function AdminSeasons() {
 
   return (
     <div>
-      <AdminHeader
+      <AdminHeader loading={!loaded} skeleton="list"
         title="Seasons"
         subtitle="Dates and registration for the current season, and results of past seasons (shown on the home page)"
         actions={<SmallButton tone="primary" onClick={() => setEditing("new")}>Add season</SmallButton>}

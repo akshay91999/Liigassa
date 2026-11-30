@@ -2,6 +2,7 @@
 
 import { forwardRef, type CSSProperties } from "react";
 import { themeFor } from "@/lib/positions";
+import { cld } from "@/lib/img";
 import { ageFromDob } from "@/lib/validation/player";
 import type { PhotoTransform } from "@/lib/constants";
 
@@ -90,6 +91,7 @@ const AuctionCard = forwardRef<HTMLDivElement, {
         src="/Ligassalogopng.png"
         alt=""
         aria-hidden
+        decoding="async"
         className="absolute"
         style={{ left: "1%", top: "22%", width: "31%", opacity: 0.26, transform: "rotate(-14deg)", mixBlendMode: "luminosity" }}
       />
@@ -126,9 +128,10 @@ const AuctionCard = forwardRef<HTMLDivElement, {
         {player.image ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
-            src={player.image}
+            src={cld(player.image, 900)}
             alt={player.fullname}
             crossOrigin="anonymous"
+            decoding="async"
             draggable={false}
             className="absolute bottom-0 left-1/2 h-full w-auto max-w-none object-contain object-bottom"
             style={{

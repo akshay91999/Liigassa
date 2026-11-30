@@ -39,6 +39,9 @@ export function adminPlayer(p: LeanPlayer) {
 }
 export type AdminPlayer = ReturnType<typeof adminPlayer>;
 
+/** Mongo projection for public player queries: skips contact details and admin-only fields at the database. */
+export const PUBLIC_PLAYER_FIELDS = "-email -phone -rejectionReason -aiImage -aiGenerations -cutoutBackup -userId -approvedBy -approvedAt -__v";
+
 /** Public player card data (no contact details). */
 export function publicPlayer(p: LeanPlayer) {
   const { email: _e, phone: _p, original: _o, rejectionReason: _r, aiImage: _a, aiGenerations: _g, hasBackup: _b, ...rest } = adminPlayer(p);

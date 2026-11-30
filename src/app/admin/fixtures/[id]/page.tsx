@@ -6,6 +6,7 @@ import { ArrowLeft, ExternalLink } from "lucide-react";
 import { AdminHeader } from "@/Components/admin/AdminShell";
 import { Checkbox, DateTimePicker, Field, Input, Panel, Select, SmallButton, Textarea } from "@/Components/admin/fields";
 import { isoToLocalInput, localInputToIso, useDialog } from "@/Components/ui/form";
+import { AdminSkeleton, Skel } from "@/Components/ui/Loaders";
 import { useToast } from "@/Components/ui/Toast";
 import { api } from "@/lib/api-client";
 import type { PublicMatch } from "@/lib/public/data";
@@ -68,7 +69,7 @@ export default function RunMatch({ params }: { params: Promise<{ id: string }> }
     } catch (e) { toast((e as Error).message, "error"); }
   }
 
-  if (!m) return <p className="text-cream/60">Loading…</p>;
+  if (!m) return <div><div className="mb-6"><Skel className="h-8 w-64" /><Skel className="mt-2 h-3 w-48" /></div><AdminSkeleton variant="form" /><div className="mt-6"><AdminSkeleton variant="list" /></div></div>;
   const name = (tid: string) => teams.find((t) => t._id === tid)?.name ?? "?";
   const pname = (pid: string | null) => players.find((p) => p._id === pid)?.fullname ?? "";
   const sideTeam = ev.teamId || m.homeTeamId;

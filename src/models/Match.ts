@@ -76,6 +76,9 @@ const MatchSchema = new Schema<IMatch>(
   { timestamps: true }
 );
 
+// The fixtures list, standings and stats all read one season in kick-off order.
+MatchSchema.index({ seasonId: 1, kickoffAt: 1 });
+
 export const Match: Model<IMatch> = mongoose.models.Match || mongoose.model<IMatch>("Match", MatchSchema);
 
 /** Score implied by the event list (goals count for teamId; own goals count for the opponent). */

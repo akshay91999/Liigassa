@@ -82,6 +82,11 @@ const PlayerSchema: Schema<IPlayer> = new Schema(
   { timestamps: true }
 );
 
+// Public lists filter by status and sort by newest / highest price; team pages list a squad by price.
+PlayerSchema.index({ status: 1, createdAt: -1 });
+PlayerSchema.index({ status: 1, soldPrice: -1, createdAt: -1 });
+PlayerSchema.index({ teamId: 1, status: 1, soldPrice: -1 });
+
 const Player: Model<IPlayer> =
   mongoose.models.Player || mongoose.model<IPlayer>("Player", PlayerSchema);
 

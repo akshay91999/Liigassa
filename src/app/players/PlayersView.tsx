@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Download, FileDown, Search, X } from "lucide-react";
 import AuctionCard from "@/Components/cards/AuctionCard";
@@ -16,6 +16,9 @@ import { inr } from "@/lib/api-client";
 import type { PublicPlayer } from "@/lib/serialize";
 import type { PublicTeam } from "@/lib/public/data";
 
+/** Cards rendered per batch; more load as the visitor scrolls. */
+const PAGE = 18;
+
 export default function PlayersView({ players, teams }: { players: PublicPlayer[]; teams: PublicTeam[] }) {
   const toast = useToast();
   const [q, setQ] = useState("");
@@ -26,18 +29,38 @@ export default function PlayersView({ players, teams }: { players: PublicPlayer[
   const [open, setOpen] = useState<PublicPlayer | null>(null);
   const [busy, setBusy] = useState(false);
   const openRef = useRef<HTMLDivElement>(null);
-  const teamName = (id: string | null) => teams.find((t) => t._id === id)?.name ?? null;
+  const teamNames = useMemo(() => new Map(teams.map((t) => [t._id, t.name])), [teams]);
+  const teamName = (id: string | null) => (id && teamNames.get(id)) || null;
+  // Typing in search stays instant; the grid catches up a moment later.
+  const dq = useDeferredValue(q);
 
   const places = useMemo(() => [...new Set(players.map((p) => p.place.trim()))].sort(), [players]);
   const list = useMemo(() => {
-    const s = q.trim().toLowerCase();
+    const s = dq.trim().toLowerCase();
     return players.filter((p) =>
       (!s || p.fullname.toLowerCase().includes(s) || p.regNo?.toLowerCase().includes(s)) &&
       (!pos || p.position === pos) && (!place || p.place.trim() === place) &&
       (!status || (status === "available" ? p.status !== "sold" : p.status === "sold")) &&
       (!team || p.teamId === team)
     );
-  }, [players, q, pos, place, status, team]);
+  }, [players, dq, pos, place, status, team]);
+
+  // Render in batches: the first screenful immediately, the rest as the visitor scrolls.
+  const filterKey = `${dq}|${pos}|${place}|${status}|${team}`;
+  const [shown, setShown] = useState({ key: filterKey, n: PAGE });
+  const limit = shown.key === filterKey ? shown.n : PAGE;
+  const visible = list.slice(0, limit);
+  const more = list.length > limit;
+  const sentinel = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = sentinel.current;
+    if (!el || !more) return;
+    const io = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) setShown({ key: filterKey, n: limit + PAGE });
+    }, { rootMargin: "800px 0px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [more, limit, filterKey]);
 
   async function pdf() {
     setBusy(true);
@@ -87,25 +110,27 @@ export default function PlayersView({ players, teams }: { players: PublicPlayer[
           </div>
         </div>
 
-        <motion.div layout className="mt-8 grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-          <AnimatePresence mode="popLayout">
-            {list.map((p) => (
-              <motion.button
-                layout
-                key={p._id}
-                initial={{ opacity: 0, scale: 0.94 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.9 }}
-                whileHover={{ y: -6, rotate: -0.5 }}
-                onClick={() => setOpen(p)}
-                className="text-left"
-                aria-label={`Open ${p.fullname}'s card`}
-              >
-                <AuctionCard player={p} state={p.status === "sold" ? "sold" : "approved"} soldTo={teamName(p.teamId)} animate={false} />
-              </motion.button>
-            ))}
-          </AnimatePresence>
-        </motion.div>
+        <div className="mt-8 grid gap-5 md:grid-cols-2 xl:grid-cols-3" aria-busy={dq !== q}>
+          {visible.map((p, i) => (
+            <motion.button
+              key={p._id}
+              initial={{ opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.35, delay: Math.min(i % PAGE, 8) * 0.04 }}
+              whileHover={{ y: -6, rotate: -0.5 }}
+              onClick={() => setOpen(p)}
+              className="cv-auto text-left"
+              aria-label={`Open ${p.fullname}'s card`}
+            >
+              <AuctionCard player={p} state={p.status === "sold" ? "sold" : "approved"} soldTo={teamName(p.teamId)} animate={false} />
+            </motion.button>
+          ))}
+        </div>
+        {more && (
+          <div ref={sentinel} className="mt-8 flex justify-center">
+            <Button variant="dark" onClick={() => setShown({ key: filterKey, n: limit + PAGE })}>Show more ({list.length - limit} left)</Button>
+          </div>
+        )}
         {list.length === 0 && <p className="mt-10 border border-dashed border-white/15 p-10 text-center text-cream/50">{players.length ? "No players match these filters." : "Approved players will appear here."}</p>}
       </div>
 

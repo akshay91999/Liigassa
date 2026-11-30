@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { AdminHeader } from "@/Components/admin/AdminShell";
 import { Checkbox, Input, Select, SmallButton } from "@/Components/admin/fields";
 import { useDialog } from "@/Components/ui/form";
+import { Skel } from "@/Components/ui/Loaders";
 import AuctionCard from "@/Components/cards/AuctionCard";
 import { Badge } from "@/Components/ui/primitives";
 import { useToast } from "@/Components/ui/Toast";
@@ -157,8 +158,14 @@ function PlayersAdmin() {
               <th className="p-3 text-left">Contact</th><th className="p-3 text-left">Status</th><th className="p-3 text-right">Base</th><th className="p-3" />
             </tr>
           </thead>
-          <tbody className="divide-y divide-white/5">
-            {loading && <tr><td colSpan={8} className="p-6 text-center text-cream/50">Loading…</td></tr>}
+          <tbody className={`divide-y divide-white/5 transition-opacity ${loading && players.length ? "opacity-50" : ""}`} aria-busy={loading}>
+            {loading && players.length === 0 && Array.from({ length: 8 }, (_, i) => (
+              <tr key={`sk${i}`} className="border-t border-white/5" aria-hidden>
+                <td className="p-3"><Skel className="h-4 w-4" /></td>
+                <td className="p-3"><div className="flex items-center gap-3"><Skel className="h-10 w-10" /><div className="space-y-1.5"><Skel className="h-3.5 w-36" /><Skel className="h-3 w-20" /></div></div></td>
+                {Array.from({ length: 6 }, (_, c) => <td key={c} className="p-3"><Skel className="h-3.5 w-16" /></td>)}
+              </tr>
+            ))}
             {!loading && visible.length === 0 && <tr><td colSpan={8} className="p-6 text-center text-cream/50">No players match.</td></tr>}
             {visible.map((p) => {
               const t = themeFor(p.position);

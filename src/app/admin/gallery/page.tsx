@@ -15,13 +15,14 @@ const EMPTY: AlbumT = { title: "", seasonName: "Season 3", photos: [], published
 
 export default function AdminGallery() {
   const toast = useToast();
+  const [loaded, setLoaded] = useState(false);
   const dialog = useDialog();
   const [items, setItems] = useState<AlbumT[]>([]);
   const [form, setForm] = useState<AlbumT | null>(null);
 
   const load = useCallback(async () => setItems((await api<{ items: AlbumT[] }>("/api/admin/albums")).items), []);
   // eslint-disable-next-line react-hooks/set-state-in-effect -- loads server data; state is set when the response arrives
-  useEffect(() => { load().catch((e) => toast(e.message, "error")); }, [load, toast]);
+  useEffect(() => { load().catch((e) => toast(e.message, "error")).finally(() => setLoaded(true)); }, [load, toast]);
 
   async function save() {
     if (!form) return;
@@ -37,7 +38,7 @@ export default function AdminGallery() {
 
   return (
     <div>
-      <AdminHeader title="Gallery" subtitle="Photo albums for matchdays, the auction and the final" actions={!form && <SmallButton tone="primary" onClick={() => setForm(EMPTY)}>New album</SmallButton>} />
+      <AdminHeader loading={!loaded} skeleton="cards" title="Gallery" subtitle="Photo albums for matchdays, the auction and the final" actions={!form && <SmallButton tone="primary" onClick={() => setForm(EMPTY)}>New album</SmallButton>} />
       {form && (
         <Panel title={form._id ? "Edit album" : "New album"}>
           <div className="grid gap-3 md:grid-cols-3">

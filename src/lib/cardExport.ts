@@ -1,11 +1,11 @@
 "use client";
 
-import { toPng } from "html-to-image";
 
 /** Renders a card element to a 2000px-wide PNG data URL. */
 export async function cardToPng(el: HTMLElement): Promise<string> {
   await document.fonts.ready;
   const ratio = 2000 / el.getBoundingClientRect().width;
+  const { toPng } = await import("html-to-image");
   return toPng(el, { pixelRatio: ratio, cacheBust: true });
 }
 

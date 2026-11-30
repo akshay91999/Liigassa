@@ -1,23 +1,19 @@
 import "server-only";
 import { revalidatePath } from "next/cache";
 
-/** Refresh the cached public league pages right after an admin change (instead of waiting for the timer). */
-export function refreshLeaguePages() {
-  for (const p of ["/", "/fixtures", "/standings", "/stats", "/teams"]) {
-    try {
-      revalidatePath(p);
-    } catch {
-      /* outside a request (e.g. tests): nothing to refresh */
-    }
+/**
+ * Drop every cached public page (home, players, /players/[id], teams, /teams/[slug], news, gallery,
+ * fixtures, standings, stats…) so the next visit shows the change straight away instead of
+ * waiting for each page's revalidate timer. Pages rebuild lazily, on their next visit.
+ */
+export function refreshPublicPages() {
+  try {
+    revalidatePath("/", "layout");
+  } catch {
+    /* outside a request (e.g. tests): nothing to refresh */
   }
 }
 
-export function refreshGalleryPages() {
-  for (const p of ["/", "/gallery"]) {
-    try {
-      revalidatePath(p);
-    } catch {
-      /* noop */
-    }
-  }
-}
+/** Kept for existing callers; both now refresh the whole public site. */
+export const refreshLeaguePages = refreshPublicPages;
+export const refreshGalleryPages = refreshPublicPages;

@@ -6,6 +6,9 @@ import Footer from "@/Components/Footer";
 import { ToastProvider } from "@/Components/ui/Toast";
 import { DialogProvider } from "@/Components/ui/form";
 import { PwaRegister } from "@/Components/NotifyButton";
+import NavProgress from "@/Components/NavProgress";
+import RouterFresh from "@/Components/RouterFresh";
+import { Suspense } from "react";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
 
@@ -38,6 +41,8 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <body className="min-h-screen bg-ink text-cream antialiased">
         <ToastProvider>
           <DialogProvider>
+          <Suspense fallback={null}><NavProgress /></Suspense>
+          <RouterFresh />
           <PwaRegister />
           <Navbar />
           <main>{children}</main>

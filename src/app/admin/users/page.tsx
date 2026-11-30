@@ -12,6 +12,7 @@ interface TeamLite { _id: string; name: string }
 
 export default function AdminUsers() {
   const toast = useToast();
+  const [loaded, setLoaded] = useState(false);
   const dialog = useDialog();
   const [users, setUsers] = useState<UserRow[]>([]);
   const [teams, setTeams] = useState<TeamLite[]>([]);
@@ -30,7 +31,7 @@ export default function AdminUsers() {
     setTeams(t.teams);
   }, []);
   // eslint-disable-next-line react-hooks/set-state-in-effect -- loads server data; state is set when the response arrives
-  useEffect(() => { load().catch((e) => toast(e.message, "error")); }, [load, toast]);
+  useEffect(() => { load().catch((e) => toast(e.message, "error")).finally(() => setLoaded(true)); }, [load, toast]);
 
   async function create(e: FormEvent) {
     e.preventDefault();
@@ -61,7 +62,7 @@ export default function AdminUsers() {
 
   return (
     <div>
-      <AdminHeader title="Accounts" subtitle="Admins run the league and the auction. Team owners bid; each team has one owner account." />
+      <AdminHeader loading={!loaded} skeleton="table" title="Accounts" subtitle="Admins run the league and the auction. Team owners bid; each team has one owner account." />
       <Panel title={form.role === "admin" ? "New admin" : "New team owner"}>
         <div className="mb-4 flex gap-2" role="radiogroup" aria-label="Account type">
           {(["owner", "admin"] as const).map((r) => (

@@ -27,6 +27,12 @@ export function statusMessage(status: number) {
   return "Something went wrong. Try again.";
 }
 
+/** Event fired after a successful change, so <RouterFresh /> can drop the stale page cache. */
+export const MUTATED_EVENT = "lg:mutated";
+export function notifyMutated() {
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(MUTATED_EVENT));
+}
+
 /** JSON fetch that throws ApiError with the server's friendly message. */
 export async function api<T = unknown>(url: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
   const res = await fetch(url, {
@@ -37,6 +43,7 @@ export async function api<T = unknown>(url: string, init: { method?: string; bod
   });
   const data = await readJson(res);
   if (!res.ok) throw new ApiError(data.error ?? statusMessage(res.status), res.status, data.fieldErrors);
+  if ((init.method ?? (init.body ? "POST" : "GET")) !== "GET") notifyMutated();
   return data as T;
 }
 

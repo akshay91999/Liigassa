@@ -15,13 +15,14 @@ const EMPTY: Post = { title: "", excerpt: "", body: "", cover: "", published: fa
 
 export default function AdminNews() {
   const toast = useToast();
+  const [loaded, setLoaded] = useState(false);
   const dialog = useDialog();
   const [items, setItems] = useState<Post[]>([]);
   const [form, setForm] = useState<Post | null>(null);
 
   const load = useCallback(async () => setItems((await api<{ items: Post[] }>("/api/admin/news")).items), []);
   // eslint-disable-next-line react-hooks/set-state-in-effect -- loads server data; state is set when the response arrives
-  useEffect(() => { load().catch((e) => toast(e.message, "error")); }, [load, toast]);
+  useEffect(() => { load().catch((e) => toast(e.message, "error")).finally(() => setLoaded(true)); }, [load, toast]);
 
   async function save() {
     if (!form) return;
@@ -38,7 +39,7 @@ export default function AdminNews() {
 
   return (
     <div>
-      <AdminHeader title="News" subtitle="Match reports, announcements and auction recaps" actions={!form && <SmallButton tone="primary" onClick={() => setForm(EMPTY)}>New post</SmallButton>} />
+      <AdminHeader loading={!loaded} skeleton="list" title="News" subtitle="Match reports, announcements and auction recaps" actions={!form && <SmallButton tone="primary" onClick={() => setForm(EMPTY)}>New post</SmallButton>} />
       {form && (
         <Panel title={form._id ? "Edit post" : "New post"}>
           <div className="grid gap-3">
@@ -71,7 +72,7 @@ export default function AdminNews() {
             <SmallButton tone="danger" onClick={async () => { if (await dialog.confirm({ title: "Delete this post?", message: "This can't be undone.", confirmLabel: "Delete", tone: "danger" })) { await api(`/api/admin/news/${p._id}`, { method: "DELETE" }); load(); } }}>Delete</SmallButton>
           </div>
         ))}
-        {items.length === 0 && <p className="p-6 text-center text-cream/50">No posts yet.</p>}
+        {loaded && items.length === 0 && <p className="p-6 text-center text-cream/50">No posts yet.</p>}
       </div>
     </div>
   );
