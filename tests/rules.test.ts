@@ -3,7 +3,7 @@ import {
   extendDeadline, maxAffordable, minNextBid, reserveNeeded, shuffle, stepFor, validateBid,
   type LotState, type TeamState,
 } from "@/lib/auction/rules";
-import { placeByFace, placeBySubject, alphaBounds, anchorToBottom, TARGET, CANVAS_H } from "@/lib/photo/layout";
+import { placeByFace, placeBySubject, alphaBounds, anchorToBottom, keepInside, TARGET, CANVAS_H, CANVAS_W } from "@/lib/photo/layout";
 import { ageFromDob, playerRegistrationSchema } from "@/lib/validation/player";
 
 const INC = [
@@ -117,6 +117,28 @@ describe("photo layout", () => {
     const p = anchorToBottom(placeByFace(face), subject);
     expect((subject.y + subject.h) * p.scale + p.dy).toBeCloseTo(CANVAS_H);
     expect((face.x + face.w / 2) * p.scale + p.dx).toBeCloseTo(TARGET.faceCenterX);
+  });
+  it("keeps a hands-on-hips Gemini pose fully inside the canvas (no sliced elbow)", () => {
+    // measurements from a real 1611×2000 Gemini result: body turned, left elbow far out
+    const face = { x: 735, y: 300, w: 260, h: 290 };
+    const subject = { x: 160, y: 85, w: 1030, h: 1915 };
+    const before = anchorToBottom(placeByFace(face), subject);
+    expect(subject.x * before.scale + before.dx).toBeLessThan(0); // the old placement cut the left elbow off
+    const p = keepInside(before, subject);
+    const left = subject.x * p.scale + p.dx;
+    const right = (subject.x + subject.w) * p.scale + p.dx;
+    expect(left).toBeGreaterThanOrEqual(0);
+    expect(right).toBeLessThanOrEqual(CANVAS_W);
+    expect(face.h * p.scale).toBeGreaterThan(TARGET.faceHeight * 0.85); // face stays close to the standard size
+    expect(subject.y * p.scale + p.dy).toBeCloseTo(subject.y * before.scale + before.dy); // top of head doesn't move
+  });
+  it("only slides a narrow, off-centre body sideways (no shrinking)", () => {
+    const face = { x: 700, y: 200, w: 200, h: 250 };
+    const subject = { x: 300, y: 120, w: 700, h: 1500 };
+    const before = placeByFace(face);
+    const p = keepInside(before, subject);
+    expect(p.scale).toBe(before.scale);
+    expect((subject.x + subject.w) * p.scale + p.dx).toBeLessThanOrEqual(CANVAS_W);
   });
   it("leaves photos that already reach the bottom untouched", () => {
     const face = { x: 400, y: 100, w: 100, h: 120 };

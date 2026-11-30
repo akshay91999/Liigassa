@@ -135,8 +135,11 @@ const AuctionCard = forwardRef<HTMLDivElement, {
               transform: `translateX(calc(-50% + ${tf.x}%)) translateY(${tf.y}%) scale(${tf.scale}) rotate(${tf.rotate}deg)`,
               transformOrigin: "50% 100%",
               filter: `drop-shadow(-0.4cqw 0 0 ${t.accent}aa) drop-shadow(0 1cqw 2cqw rgba(0,0,0,.6))`,
-              maskImage: "linear-gradient(to bottom, #000 82%, transparent 100%)",
-              WebkitMaskImage: "linear-gradient(to bottom, #000 82%, transparent 100%)",
+              // soft bottom and side edges, so any straight cut in a photo blends into the card
+              maskImage: "linear-gradient(to bottom, #000 82%, transparent 100%), linear-gradient(to right, transparent 0%, #000 7%, #000 93%, transparent 100%)",
+              WebkitMaskImage: "linear-gradient(to bottom, #000 82%, transparent 100%), linear-gradient(to right, transparent 0%, #000 7%, #000 93%, transparent 100%)",
+              maskComposite: "intersect",
+              WebkitMaskComposite: "source-in",
             }}
           />
         ) : (
@@ -173,7 +176,7 @@ const AuctionCard = forwardRef<HTMLDivElement, {
       </div>
 
       {/* stats row */}
-      <div className="absolute z-[6] flex" style={{ left: "31%", top: "64%", width: "37%", gap: "1.2cqw", ...anim("lgSlide", 0.3) }}>
+      <div className="absolute z-[9] flex" style={{ left: "31%", top: "64%", width: "37%", gap: "1.2cqw", ...anim("lgSlide", 0.3) }}>
         <div style={{ flex: 1, background: "#f5f2ea", padding: ".8cqw 1.4cqw", transform: "rotate(-1.5deg)" }}>
           <p style={{ margin: 0, fontSize: "1.4cqw", letterSpacing: ".3cqw", color: "#555" }}>AGE</p>
           <p style={{ margin: 0, fontFamily: "var(--font-dirt)", color: "#0d0d0d", fontSize: "4.2cqw", lineHeight: 1 }}>{age ?? "—"}</p>
@@ -189,7 +192,7 @@ const AuctionCard = forwardRef<HTMLDivElement, {
       </div>
 
       {/* chips */}
-      <div className="absolute z-[6] flex" style={{ left: "31%", top: "86%", gap: "1cqw" }}>
+      <div className="absolute z-[9] flex" style={{ left: "31%", top: "86%", gap: "1cqw" }}>
         {player.foot && (
           <span style={{ background: "#0d0d0d", color: t.accent, fontSize: "1.5cqw", letterSpacing: ".3cqw", padding: ".5cqw 1.2cqw" }}>
             {player.foot.toUpperCase()} FOOT

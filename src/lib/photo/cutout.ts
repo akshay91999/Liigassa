@@ -10,7 +10,7 @@
  */
 import type { FaceDetector, ImageSegmenter } from "@mediapipe/tasks-vision";
 import { encodeTransparent } from "./compress";
-import { CANVAS_H, CANVAS_W, alphaBounds, anchorToBottom, placeByFace, placeBySubject, type Box } from "./layout";
+import { CANVAS_H, CANVAS_W, alphaBounds, anchorToBottom, keepInside, placeByFace, placeBySubject, type Box } from "./layout";
 
 const WASM_BASE = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3/wasm";
 const SEGMENTER_MODEL =
@@ -144,13 +144,13 @@ export async function makeCutout(file: Blob): Promise<CutoutResult> {
   )[0];
 
   const placement = main?.boundingBox
-    ? anchorToBottom(placeByFace({
+    ? keepInside(anchorToBottom(placeByFace({
         x: main.boundingBox.originX,
         y: main.boundingBox.originY,
         w: main.boundingBox.width,
         // BlazeFace boxes stop at the hairline; extend upward so hair fits the target.
         h: main.boundingBox.height,
-      }), subject)
+      }), subject), subject)
     : placeBySubject(subject);
 
   const out = document.createElement("canvas");

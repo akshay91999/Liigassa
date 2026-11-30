@@ -59,6 +59,30 @@ export function anchorToBottom(p: Placement, subject: Box): Placement {
 }
 
 /**
+ * Never let the body run past the canvas edges (that leaves a hard, straight cut).
+ * Turned poses (hands on hips, one elbow out) are off-centre around the face, so first
+ * shrink only if the body is genuinely wider than the canvas, then slide it sideways
+ * until both sides fit.
+ */
+export function keepInside(p: Placement, subject: Box, margin = 0.015 * CANVAS_W): Placement {
+  let out = { ...p };
+  const maxW = CANVAS_W - 2 * margin;
+  const width = subject.w * out.scale;
+  if (width > maxW) {
+    const k = maxW / width;
+    // shrink around the top-centre of the head so the head stays put; the card fades the bottom
+    const cx = TARGET.faceCenterX;
+    const cy = out.dy + subject.y * out.scale;
+    out = { scale: out.scale * k, dx: cx - (cx - out.dx) * k, dy: cy - (cy - out.dy) * k };
+  }
+  const left = out.dx + subject.x * out.scale;
+  const right = left + subject.w * out.scale;
+  if (left < margin) out.dx += margin - left;
+  else if (right > CANVAS_W - margin) out.dx -= right - (CANVAS_W - margin);
+  return out;
+}
+
+/**
  * Fallback when no face is found: fit the visible subject (alpha bounds)
  * into the canvas, centred horizontally and anchored to the bottom edge.
  */
