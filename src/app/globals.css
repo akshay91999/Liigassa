@@ -106,9 +106,13 @@ body {
 }
 
 /* Crumpled paper light texture (SVG noise, no network) */
-.crumple {
-  position: relative;
-  isolation: isolate;
+/* Paper texture. The base rule sits in the components layer so position utilities
+   (absolute / fixed on the card panel, hero panel, mobile menu) win over this default. */
+@layer components {
+  .crumple {
+    position: relative;
+    isolation: isolate;
+  }
 }
 .crumple::after {
   content: "";

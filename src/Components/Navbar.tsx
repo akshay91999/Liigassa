@@ -39,8 +39,11 @@ export default function Navbar() {
 
   useEffect(() => {
     document.body.style.overflow = open ? "hidden" : "";
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpenOn(null); };
+    if (open) window.addEventListener("keydown", onKey);
     return () => {
       document.body.style.overflow = "";
+      window.removeEventListener("keydown", onKey);
     };
   }, [open]);
 
@@ -48,6 +51,7 @@ export default function Navbar() {
   if (pathname.startsWith("/admin") || pathname.startsWith("/owner") || pathname.startsWith("/auction/tv")) return null;
 
   return (
+    <>
     <header
       className={`fixed inset-x-0 top-0 z-50 transition-all duration-300 ${
         scrolled ? "border-b border-white/10 bg-ink/90 backdrop-blur-md" : "bg-gradient-to-b from-ink/80 to-transparent"
@@ -100,6 +104,7 @@ export default function Navbar() {
             onClick={() => setOpen((o) => !o)}
             aria-label={open ? "Close menu" : "Open menu"}
             aria-expanded={open}
+            aria-controls="mobile-menu"
             className="p-1 text-cream lg:hidden"
           >
             {open ? <X size={28} /> : <Menu size={28} />}
@@ -107,33 +112,43 @@ export default function Navbar() {
         </div>
       </nav>
 
+    </header>
       <AnimatePresence>
         {open && (
           <motion.div
+            id="mobile-menu"
             initial={{ clipPath: "circle(0% at 95% 0%)" }}
             animate={{ clipPath: "circle(150% at 95% 0%)" }}
             exit={{ clipPath: "circle(0% at 95% 0%)" }}
             transition={{ duration: 0.5, ease: [0.7, 0, 0.3, 1] }}
-            className="crumple fixed inset-0 top-[64px] z-40 flex flex-col bg-crimson-deep px-6 pt-8 lg:hidden"
+            // Outside the header on purpose: the header's backdrop blur would otherwise trap this fixed panel inside it.
+            className="crumple fixed inset-x-0 top-16 bottom-0 z-40 flex h-[calc(100dvh-4rem)] flex-col bg-crimson-deep lg:hidden"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Menu"
           >
-            {NAV_LINKS.map((l, i) => (
-              <motion.div
-                key={l.href}
-                initial={{ opacity: 0, x: -30 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: 0.15 + i * 0.05 }}
-              >
-                <Link
-                  href={l.href}
-                  className={`block border-b border-white/10 py-3 font-dirt text-4xl uppercase ${
-                    isActive(pathname, l.href) ? "text-gold" : "text-cream"
-                  }`}
+            <nav className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 pt-4 pb-4">
+              {NAV_LINKS.map((l, i) => (
+                <motion.div
+                  key={l.href}
+                  initial={{ opacity: 0, x: -30 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ delay: 0.15 + i * 0.04 }}
                 >
-                  {l.label}
-                </Link>
-              </motion.div>
-            ))}
-            <div className="mt-8 flex gap-3">
+                  <Link
+                    href={l.href}
+                    aria-current={isActive(pathname, l.href) ? "page" : undefined}
+                    className={`flex items-center gap-3 border-b border-white/10 py-2.5 font-dirt text-[clamp(1.6rem,7.5vw,2.25rem)] leading-tight uppercase ${
+                      isActive(pathname, l.href) ? "text-gold" : "text-cream"
+                    }`}
+                  >
+                    {l.label}
+                    {l.live && <span className="h-2 w-2 rounded-full bg-gold" aria-hidden />}
+                  </Link>
+                </motion.div>
+              ))}
+            </nav>
+            <div className="flex gap-3 border-t border-white/10 bg-black/20 px-6 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
               <Link href="/register" className="flex-1 bg-gold py-3 text-center font-display tracking-[0.2em] text-ink uppercase">
                 Register
               </Link>
@@ -144,6 +159,6 @@ export default function Navbar() {
           </motion.div>
         )}
       </AnimatePresence>
-    </header>
+    </>
   );
 }
