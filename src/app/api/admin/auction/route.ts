@@ -30,6 +30,8 @@ const command = z.discriminatedUnion("cmd", [
   z.object({ cmd: z.literal("reauction"), basePriceCutPct: z.number().min(0).max(90).optional() }),
   z.object({ cmd: z.literal("adjust_purse"), teamId: id, delta: z.number().int() }),
   z.object({ cmd: z.literal("end") }),
+  z.object({ cmd: z.literal("reopen") }),
+  z.object({ cmd: z.literal("reset"), confirm: z.string() }),
 ]);
 
 export const POST = withAuth(async (req: NextRequest) => {

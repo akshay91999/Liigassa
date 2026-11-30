@@ -138,4 +138,39 @@ describe("auction engine", () => {
   it("refuses a sale the team can't afford", async () => {
     await expect(engine.runCommand(admin, { cmd: "sell", teamId: owners[3].teamId, amount: 200000 })).rejects.toMatchObject({ status: 409 });
   });
+
+  it("ends, refuses to start again, then reopens with sales kept", async () => {
+    // sell the player on the block so there is a sale to keep
+    await engine.runCommand(admin, { cmd: "sell", teamId: owners[2].teamId, amount: 4000 });
+    const soldBefore = (await engine.getSnapshot()).counts.sold;
+    expect(soldBefore).toBeGreaterThan(0);
+    await engine.runCommand(admin, { cmd: "end" });
+    await expect(engine.runCommand(admin, { cmd: "start" })).rejects.toMatchObject({ status: 409 });
+    await engine.runCommand(admin, { cmd: "reopen" });
+    const snap = await engine.getSnapshot();
+    expect(snap.status).toBe("paused");
+    expect(snap.counts.sold).toBe(soldBefore);
+  });
+
+  it("resets everything back to the beginning (only with RESET typed)", async () => {
+    await engine.runCommand(admin, { cmd: "end" });
+    await expect(engine.runCommand(admin, { cmd: "reset", confirm: "reset" })).rejects.toMatchObject({ status: 400 });
+    await engine.runCommand(admin, { cmd: "reset", confirm: "RESET" });
+    const snap = await engine.getSnapshot();
+    expect(snap.status).toBe("setup");
+    expect(snap.round).toBe(1);
+    expect(snap.counts).toEqual({ queue: 0, sold: 0, unsold: 0 });
+    expect(snap.recentSales).toHaveLength(0);
+    expect(snap.bids).toHaveLength(0);
+    expect(snap.lot.player).toBeNull();
+    for (const t of snap.teams) expect(t.purseRemaining).toBe(t.purseTotal);
+    const statuses = await models.Player.find({ _id: { $in: playerIds } }).select("status soldPrice teamId").lean();
+    expect(statuses.every((p) => p.status === "approved" && p.soldPrice == null && p.teamId == null)).toBe(true);
+
+    // …and a fresh auction can run again
+    await engine.runCommand(admin, { cmd: "build_queue", order: "registration", source: "approved" });
+    await engine.runCommand(admin, { cmd: "start" });
+    await engine.runCommand(admin, { cmd: "next" });
+    expect((await engine.getSnapshot()).lot.player?._id).toBe(playerIds[0]);
+  });
 });

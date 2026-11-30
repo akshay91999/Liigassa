@@ -231,7 +231,9 @@ export type AdminCommand =
   | { cmd: "undo_sale" }
   | { cmd: "reauction"; basePriceCutPct?: number }
   | { cmd: "adjust_purse"; teamId: string; delta: number }
-  | { cmd: "end" };
+  | { cmd: "end" }
+  | { cmd: "reopen" }
+  | { cmd: "reset"; confirm: string };
 
 const TIER_ORDER: Record<string, number> = { marquee: 0, A: 1, B: 2, C: 3 };
 const POS_ORDER: Record<string, number> = { Goalkeeper: 0, Defender: 1, Midfielder: 2, Forward: 3 };
@@ -287,7 +289,7 @@ export async function runCommand(actor: SessionPayload, c: AdminCommand) {
     }
 
     case "start":
-      if (s.status === "ended") throw new HttpError(409, "The auction has ended");
+      if (s.status === "ended") throw new HttpError(409, "The auction has ended. Reopen it or reset it to run it again.");
       if (!(await Team.exists({ seasonId }))) throw new HttpError(409, "Add teams before starting");
       await bump({ status: "live", ...(s.currentPlayerId && !s.endsAt ? { endsAt: new Date(now + s.bidTimerSec * 1000) } : {}) });
       if (s.status === "setup") await sendPush({ topic: "auction" }, { title: "The Liigassa auction is LIVE", body: "Watch every bid as it happens.", url: "/auction", tag: "auction" });
@@ -436,6 +438,46 @@ export async function runCommand(actor: SessionPayload, c: AdminCommand) {
       await bump({ status: "ended" });
       await Season.updateOne({ _id: seasonId, status: "auction" }, { $set: { status: "ongoing" } });
       break;
+
+    case "reopen":
+      // Undo "End auction": everything sold stays sold; the admin resumes from a paused state.
+      if (s.status !== "ended") throw new HttpError(409, "The auction hasn't ended");
+      await bump({ status: "paused", pausedRemainingMs: null, endsAt: null });
+      await Season.updateOne({ _id: seasonId, status: "ongoing" }, { $set: { status: "auction" } });
+      break;
+
+    case "reset": {
+      // Full restart (e.g. after a test run): every sale is undone and the auction goes back to setup.
+      if (c.confirm !== "RESET") throw new HttpError(400, "Type RESET to confirm");
+      const teams = await Team.find({ seasonId }).select("_id").lean();
+      const teamIds = teams.map((t) => t._id);
+      const counts = await withTxn(async (tx) => {
+        const players = await Player.updateMany(
+          {
+            $or: [
+              { seasonId, status: { $in: ["in_pool", "sold", "unsold"] } },
+              { teamId: { $in: teamIds }, status: "sold" },
+            ],
+          },
+          { $set: { status: "approved" }, $unset: { soldPrice: 1, teamId: 1 } },
+          { session: tx },
+        );
+        // Refill every purse (purseTotal already includes any manual adjustments).
+        await Team.updateMany({ seasonId }, [{ $set: { purseRemaining: "$purseTotal" } }], { session: tx, updatePipeline: true });
+        const bids = await Bid.deleteMany({ sessionId: s._id }, { session: tx });
+        const r = await AuctionSession.findOneAndUpdate(
+          { _id: s._id, version: s.version },
+          { $set: { ...clearLot, status: "setup", round: 1, queue: [], sales: [] }, $inc: { version: 1 } },
+          { session: tx },
+        );
+        if (!r) throw new HttpError(409, "The auction changed while you were acting. Try again.");
+        return { players: players.modifiedCount, bids: bids.deletedCount };
+      });
+      await Season.updateOne({ _id: seasonId, status: "ongoing" }, { $set: { status: "auction" } });
+      extra = { amount: counts.players };
+      reason = "reset";
+      break;
+    }
   }
 
   await audit(actor, `auction_${c.cmd}`, extra.playerId, { ...c, ...extra } as Record<string, unknown>);

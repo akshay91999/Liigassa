@@ -6,6 +6,7 @@ import { motion, useScroll, useTransform } from "framer-motion";
 import { useRef } from "react";
 import { ArrowRight, Gavel, Trophy } from "lucide-react";
 import PlayerCarousel from "./PlayerCarousel";
+import SponsorStrip from "./SponsorStrip";
 import MatchCard, { Crest, StandingsTable } from "@/Components/league/MatchCard";
 import TornTitle from "@/Components/ui/TornTitle";
 import { Button, Countdown, StatTile, Floodlights } from "@/Components/ui/primitives";
@@ -235,22 +236,7 @@ export default function HomeView({ data }: { data: Data | null }) {
       )}
 
       {/* sponsors */}
-      {data && data.sponsors.length > 0 && (
-        <section className="border-y border-white/10 bg-ink-2 py-10">
-          <p className="text-center font-cond text-xs tracking-[0.35em] text-gold uppercase">★ Proudly supported by</p>
-          <div className="mt-6 overflow-hidden">
-            <div className="flex w-max animate-marquee items-center gap-14 px-6">
-              {[...data.sponsors, ...data.sponsors].map((s, i) => {
-                const logo = (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={s.logo} alt={s.name} className={`w-auto object-contain opacity-80 grayscale transition hover:opacity-100 hover:grayscale-0 ${s.tier === "title" ? "h-16" : "h-11"}`} />
-                );
-                return s.url ? <a key={i} href={s.url} target="_blank" rel="noopener noreferrer">{logo}</a> : <span key={i}>{logo}</span>;
-              })}
-            </div>
-          </div>
-        </section>
-      )}
+      {data && data.sponsors.length > 0 && <SponsorStrip sponsors={data.sponsors} />}
 
       {/* CTA */}
       <section className="crumple relative overflow-hidden py-20" style={{ background: "radial-gradient(120% 90% at 25% 20%, #f3c25a, #a8701a)" }}>

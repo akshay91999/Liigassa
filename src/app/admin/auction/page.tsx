@@ -99,7 +99,8 @@ export default function AdminAuctionConsole() {
 
       {/* control bar */}
       <div className="sticky top-0 z-20 mb-6 flex flex-wrap items-center gap-2 border border-white/10 bg-ink-2/95 p-3 backdrop-blur">
-        {(snap.status === "setup" || snap.status === "ended") && <SmallButton tone="primary" disabled={busy || snap.status === "ended"} onClick={() => cmd({ cmd: "start" }, "Auction is live")}><Play size={12} className="inline" /> Start auction</SmallButton>}
+        {snap.status === "setup" && <SmallButton tone="primary" disabled={busy} onClick={() => cmd({ cmd: "start" }, "Auction is live")}><Play size={12} className="inline" /> Start auction</SmallButton>}
+        {snap.status === "ended" && <SmallButton tone="primary" disabled={busy} onClick={async () => (await dialog.confirm({ title: "Reopen the auction?", message: "All sales so far are kept. The auction comes back paused, so you can bring up the next player and resume.", confirmLabel: "Reopen" })) && cmd({ cmd: "reopen" }, "Auction reopened (paused)")}><RotateCcw size={12} className="inline" /> Reopen auction</SmallButton>}
         {snap.status === "live" && <SmallButton disabled={busy} onClick={() => cmd({ cmd: "pause" })}><Pause size={12} className="inline" /> Pause</SmallButton>}
         {snap.status === "paused" && <SmallButton tone="primary" disabled={busy} onClick={() => cmd({ cmd: "resume" })}><Play size={12} className="inline" /> Resume</SmallButton>}
         <span className="mx-1 h-5 w-px bg-white/10" />
@@ -197,9 +198,34 @@ export default function AdminAuctionConsole() {
             </div>
             <div className="mt-4 flex gap-2">
               <SmallButton tone="primary" disabled={busy} onClick={() => cmd({ cmd: "configure", ...cfg }, "Rules saved")}>Save rules</SmallButton>
-              <SmallButton tone="danger" disabled={busy || hasLot || snap.status === "ended"} onClick={async () => (await dialog.confirm({ title: "End the auction?", message: "Bidding closes for good for this season.", confirmLabel: "End auction", tone: "danger" })) && cmd({ cmd: "end" }, "Auction ended")}><Flag size={12} className="inline" /> End auction</SmallButton>
+              <SmallButton tone="danger" disabled={busy || hasLot || snap.status === "ended"} onClick={async () => (await dialog.confirm({ title: "End the auction?", message: "Bidding closes for this season. You can reopen it later if needed.", confirmLabel: "End auction", tone: "danger" })) && cmd({ cmd: "end" }, "Auction ended")}><Flag size={12} className="inline" /> End auction</SmallButton>
             </div>
           </Panel>
+
+          <div className="mt-6 border border-crimson/40 bg-crimson/[0.06] p-5">
+            <p className="font-cond text-xs tracking-[0.3em] text-crimson uppercase">Danger zone</p>
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-4">
+              <div className="max-w-2xl text-sm text-cream/70">
+                <p className="font-display text-lg tracking-wide text-cream uppercase">Reset the auction</p>
+                <p className="mt-1">
+                  Start again from the beginning, for example after a test run. Every sold, unsold and queued player goes back to <b className="text-cream">approved</b>,
+                  all team purses are refilled, and bids and sales are cleared. Players, teams and rules stay. This can&apos;t be undone.
+                </p>
+                <p className="mt-1 text-xs text-cream/50">Base prices lowered by a re-auction round are not restored; set them again in Players if needed.</p>
+              </div>
+              <SmallButton tone="danger" disabled={busy} onClick={async () => {
+                const typed = await dialog.prompt({
+                  title: "Reset the whole auction?",
+                  message: `${snap.counts.sold} sale(s) will be undone and every purse refilled. Type RESET to confirm.`,
+                  placeholder: "RESET",
+                  requireText: "RESET",
+                  confirmLabel: "Reset auction",
+                  tone: "danger",
+                });
+                if (typed === "RESET") cmd({ cmd: "reset", confirm: "RESET" }, "Auction reset to the beginning");
+              }}><RotateCcw size={12} className="inline" /> Reset auction</SmallButton>
+            </div>
+          </div>
         </div>
       )}
     </div>
