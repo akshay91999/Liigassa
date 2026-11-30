@@ -20,7 +20,7 @@ export default function Footer() {
           <LiigassaLogo className="h-14 w-auto" />
           <p className="mt-4 max-w-sm text-sm leading-relaxed text-cream/70">
             Anthoor&apos;s own football league, organised by <span className="text-cream">Red Star Thaliyil</span> since
-            1978. Season 2 champions: <span className="text-gold">United FC Anthoor</span>.
+            1978.
           </p>
           <div className="mt-5 flex gap-3">
             {[

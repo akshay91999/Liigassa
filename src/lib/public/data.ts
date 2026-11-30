@@ -5,7 +5,7 @@ import Player, { PUBLIC_STATUSES } from "@/models/Player";
 import { Team, currentSeason, Season } from "@/models/League";
 import { Match } from "@/models/Match";
 import { AuctionSession } from "@/models/Auction";
-import { News, Sponsor } from "@/models/Content";
+import { Album, News, Sponsor } from "@/models/Content";
 import { publicPlayer } from "@/lib/serialize";
 import { computeStandings, computeLeaderboards, topN } from "@/lib/league";
 
@@ -34,7 +34,8 @@ export interface PublicMatchEvent {
   playerId: string | null; assistPlayerId: string | null; note: string | null;
 }
 export interface PublicMatch {
-  _id: string; matchday: number; stage: string; homeTeamId: string; awayTeamId: string;
+  _id: string; matchday: number; stage: string; stageId: string | null; groupId: string | null; round: string | null;
+  homeTeamId: string; awayTeamId: string;
   kickoffAt: string; venue: string | null; status: string; homeScore: number; awayScore: number;
   motmPlayerId: string | null; version: number; events: PublicMatchEvent[];
   cleanSheetKeepers: string[]; report: string | null;
@@ -46,6 +47,9 @@ export function serializeMatch(m: Record<string, any>): PublicMatch {
     _id: String(m._id),
     matchday: m.matchday,
     stage: m.stage,
+    stageId: m.stageId ? String(m.stageId) : null,
+    groupId: m.groupId ? String(m.groupId) : null,
+    round: m.round ?? null,
     homeTeamId: String(m.homeTeamId),
     awayTeamId: String(m.awayTeamId),
     kickoffAt: new Date(m.kickoffAt).toISOString(),
@@ -104,7 +108,7 @@ export async function getHomeData() {
     Player.find({ status: { $in: PUBLIC_STATUSES } }).sort({ soldPrice: -1, createdAt: -1 }).limit(8).lean(),
     getMatches(season.id),
     AuctionSession.findOne({ seasonId: season.id }).select("status").lean(),
-    Season.findOne({ isCurrent: false, champion: { $exists: true } }).sort({ year: -1 }).populate<{ champion: { name: string } }>("champion", "name").lean(),
+    Season.findOne({ isCurrent: false, championName: { $nin: [null, ""] } }).sort({ number: -1 }).select("name championName").lean(),
     Sponsor.find({ active: true }).sort({ order: 1, name: 1 }).lean(),
     News.find({ published: true }).sort({ publishedAt: -1 }).limit(3).select("slug title excerpt cover publishedAt").lean(),
   ]);
@@ -117,10 +121,77 @@ export async function getHomeData() {
     featured: featured.map(publicPlayer),
     upcoming: matches.filter((m) => m.status === "scheduled" || m.status === "live" || m.status === "ht").slice(0, 4),
     latest: results.slice(-3).reverse(),
-    standings: computeStandings(teams.map((t) => t._id), results, names).slice(0, 5),
+    standings: await homeTable(teams.map((t) => t._id), results, names),
     auctionStatus: session?.status ?? "setup",
-    champion: prevChampion?.champion?.name ?? "United FC Anthoor",
+    champion: prevChampion ? { team: prevChampion.championName!, season: prevChampion.name } : null,
+    galleryPhotos: await latestGalleryPhotos(),
     sponsors: sponsors.map((x) => ({ name: x.name, logo: x.logo, url: x.url ?? null, tier: x.tier })),
     news: news.map((n) => ({ slug: n.slug, title: n.title, excerpt: n.excerpt, cover: n.cover ?? null, publishedAt: n.publishedAt?.toISOString() ?? null })),
   };
+}
+
+/** Six photos from the newest published album (falls back to the bundled Season 1 photos). */
+async function latestGalleryPhotos(): Promise<string[]> {
+  const album = await Album.findOne({ published: true, "photos.0": { $exists: true } }).sort({ seasonName: -1, createdAt: -1 }).select("photos").lean();
+  const urls = album?.photos.map((p) => p.url).filter(Boolean) ?? [];
+  return urls.length ? urls.slice(0, 6) : [10, 3, 7, 12, 16, 5].map((n) => `/previousseason/prevseason${n}.jpeg`);
+}
+
+/* ───────────── League view: stages, tables, full stats ───────────── */
+
+export interface LeagueTable {
+  key: string;
+  title: string;
+  stageName: string | null;
+  rows: import("@/lib/league").StandingRow[];
+  qualify: number | null;
+}
+
+/** Everything the fixtures/standings pages need: stages, matches and one table per group (plus a plain league table for matches without a stage). */
+export async function getLeagueView() {
+  const { season, teams } = await getSeasonAndTeams();
+  const { getStages, groupTables } = await import("@/lib/fixtures");
+  const [stages, matches] = await Promise.all([getStages(season.id), getMatches(season.id)]);
+  const names = Object.fromEntries(teams.map((t) => [t._id, t.name]));
+  const tables: LeagueTable[] = [];
+  for (const s of stages) {
+    if (s.format !== "groups") continue;
+    for (const t of groupTables(s, matches, names)) {
+      tables.push({ key: `${s._id}:${t.group._id}`, title: stages.length > 1 || s.groups.length > 1 ? `${s.name} · ${t.group.name}` : s.name, stageName: s.name, rows: t.rows, qualify: s.qualifyPerGroup });
+    }
+  }
+  const loose = matches.filter((m) => !m.stageId && (m.stage === "league" || m.stage === "group"));
+  if (loose.length || !stages.length) {
+    tables.push({ key: "league", title: "League", stageName: null, rows: computeStandings(teams.map((t) => t._id), loose.filter((m) => m.status === "ft"), names), qualify: null });
+  }
+  return { season, teams, stages, matches, tables };
+}
+
+/** Every player's and team's season totals, with the player details needed to show them. */
+export async function getFullStats(seasonId: string) {
+  const { seasonStats } = await import("@/lib/league");
+  const matches = await getMatches(seasonId);
+  const stats = seasonStats(matches);
+  const ids = stats.players.map((p) => p.playerId);
+  await connectDB();
+  const players = await Player.find({ _id: { $in: ids } }).select("fullname regNo position teamId image cutout").lean();
+  const playerInfo = Object.fromEntries(players.map((p) => [String(p._id), {
+    fullname: p.fullname, regNo: p.regNo ?? null, position: normalizePos(p.position), teamId: p.teamId ? String(p.teamId) : null, image: p.cutout || p.image,
+  }]));
+  return { ...stats, playerInfo };
+}
+
+const normalizePos = (p: string) => (p === "Keeper" ? "Goalkeeper" : p);
+
+/** Home page mini table: the latest group table with results, else the plain league table. */
+async function homeTable(teamIds: string[], results: PublicMatch[], names: Record<string, string>) {
+  try {
+    const { tables } = await getLeagueView();
+    const played = tables.filter((t) => t.rows.some((r) => r.played > 0));
+    const pick = played[played.length - 1];
+    if (pick && pick.key !== "league") return pick.rows.slice(0, 5);
+  } catch {
+    /* fall through to the plain table */
+  }
+  return computeStandings(teamIds, results.filter((m) => !m.stageId), names).slice(0, 5);
 }

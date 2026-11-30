@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
+import { refreshLeaguePages } from "@/lib/revalidate";
 import { z } from "zod";
 import { Types } from "mongoose";
 import { connectDB } from "@/lib/mongodb";
 import { HttpError, requireRole, withAuth } from "@/lib/auth";
 import { audit } from "@/models/League";
-import { EVENT_TYPES, MATCH_STATUSES, Match, scoreFromEvents } from "@/models/Match";
+import { EVENT_TYPES, MATCH_KINDS, MATCH_STATUSES, Match, scoreFromEvents } from "@/models/Match";
 import { serializeMatch } from "@/lib/public/data";
 import { publishTo } from "@/lib/realtime";
 import { sendPush } from "@/lib/push";
@@ -18,7 +19,8 @@ const patch = z.object({
   kickoffAt: z.string().min(10).optional(),
   venue: z.string().max(80).optional(),
   matchday: z.number().int().min(1).max(99).optional(),
-  stage: z.enum(["league", "semi", "final", "other"]).optional(),
+  stage: z.enum(MATCH_KINDS).optional(),
+  round: z.string().trim().max(60).optional(),
   status: z.enum(MATCH_STATUSES).optional(),
   motmPlayerId: oid.nullable().optional(),
   cleanSheetKeepers: z.array(oid).max(2).optional(),
@@ -60,6 +62,7 @@ export const PATCH = withAuth(async (req: NextRequest, { params }: Ctx) => {
   if (d.venue !== undefined) m.venue = d.venue;
   if (d.matchday) m.matchday = d.matchday;
   if (d.stage) m.stage = d.stage;
+  if (d.round !== undefined) m.round = d.round || undefined;
   if (d.report !== undefined) m.report = d.report;
   if (d.motmPlayerId !== undefined) m.motmPlayerId = d.motmPlayerId ? new Types.ObjectId(d.motmPlayerId) : undefined;
   if (d.cleanSheetKeepers) m.cleanSheetKeepers = d.cleanSheetKeepers.map((x) => new Types.ObjectId(x));
@@ -84,6 +87,7 @@ export const PATCH = withAuth(async (req: NextRequest, { params }: Ctx) => {
   if (d.status || d.addEvent?.type.includes("goal")) {
     await audit(actor, d.status ? `match_${d.status}` : "match_goal", id, { score: `${out.homeScore}-${out.awayScore}` });
   }
+  refreshLeaguePages();
   return NextResponse.json({ match: out });
 });
 
@@ -96,5 +100,6 @@ export const DELETE = withAuth(async (_req: NextRequest, { params }: Ctx) => {
   if (m.status !== "scheduled" && m.status !== "postponed") throw new HttpError(409, "Only scheduled or postponed matches can be deleted");
   await m.deleteOne();
   await audit(actor, "match_deleted", id);
+  refreshLeaguePages();
   return NextResponse.json({ ok: true });
 });

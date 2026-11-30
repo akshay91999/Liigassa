@@ -3,6 +3,9 @@ import mongoose, { Schema, Document, Model, Types } from "mongoose";
 export const EVENT_TYPES = ["goal", "own_goal", "penalty_goal", "penalty_miss", "yellow", "red", "sub"] as const;
 export type MatchEventType = (typeof EVENT_TYPES)[number];
 export const MATCH_STATUSES = ["scheduled", "live", "ht", "ft", "postponed"] as const;
+/** "league"/"group" matches count toward tables; the rest are knockout/other fixtures. */
+export const MATCH_KINDS = ["league", "group", "round16", "quarter", "semi", "third", "final", "other"] as const;
+export type MatchKind = (typeof MATCH_KINDS)[number];
 export type MatchStatus = (typeof MATCH_STATUSES)[number];
 
 export interface MatchEvent {
@@ -18,7 +21,12 @@ export interface MatchEvent {
 export interface IMatch extends Document {
   seasonId: Types.ObjectId;
   matchday: number;
-  stage: "league" | "semi" | "final" | "other";
+  stage: MatchKind;
+  /** Optional: which configured stage / group this match belongs to. */
+  stageId?: Types.ObjectId;
+  groupId?: Types.ObjectId;
+  /** Free label shown on fixtures, e.g. "Semi-final 1" or "Group A · Matchday 2". */
+  round?: string;
   homeTeamId: Types.ObjectId;
   awayTeamId: Types.ObjectId;
   kickoffAt: Date;
@@ -47,7 +55,10 @@ const MatchSchema = new Schema<IMatch>(
   {
     seasonId: { type: Schema.Types.ObjectId, ref: "Season", required: true, index: true },
     matchday: { type: Number, default: 1 },
-    stage: { type: String, enum: ["league", "semi", "final", "other"], default: "league" },
+    stage: { type: String, enum: MATCH_KINDS, default: "league" },
+    stageId: { type: Schema.Types.ObjectId, ref: "Stage", index: true },
+    groupId: { type: Schema.Types.ObjectId },
+    round: { type: String, trim: true },
     homeTeamId: { type: Schema.Types.ObjectId, ref: "Team", required: true },
     awayTeamId: { type: Schema.Types.ObjectId, ref: "Team", required: true },
     kickoffAt: { type: Date, required: true, index: true },

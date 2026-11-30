@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import {
-  LayoutDashboard, Users, Shield, Gavel, CalendarDays, Newspaper, Handshake,
+  LayoutDashboard, Users, Shield, Trophy, Gavel, CalendarDays, Newspaper, Handshake,
   Images, ScrollText, UserCog, LogOut, Menu, X, ExternalLink,
 } from "lucide-react";
 import { LiigassaLogo } from "@/Components/ui/Brand";
@@ -13,6 +13,7 @@ const NAV = [
   { href: "/admin", label: "Dashboard", Icon: LayoutDashboard },
   { href: "/admin/players", label: "Players", Icon: Users },
   { href: "/admin/teams", label: "Teams", Icon: Shield },
+  { href: "/admin/seasons", label: "Seasons", Icon: Trophy },
   { href: "/admin/auction", label: "Auction", Icon: Gavel },
   { href: "/admin/fixtures", label: "Fixtures and results", Icon: CalendarDays },
   { href: "/admin/news", label: "News", Icon: Newspaper },

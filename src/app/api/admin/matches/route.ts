@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
+import { refreshLeaguePages } from "@/lib/revalidate";
 import { z } from "zod";
 import { connectDB } from "@/lib/mongodb";
 import { HttpError, requireRole, withAuth } from "@/lib/auth";
 import { Team, audit, currentSeason } from "@/models/League";
-import { Match } from "@/models/Match";
+import { MATCH_KINDS, Match } from "@/models/Match";
+import { Stage } from "@/models/League";
 import { roundRobin } from "@/lib/league";
 import { shuffle } from "@/lib/auction/rules";
 
@@ -25,7 +27,10 @@ const single = z.object({
   kickoffAt: z.string().datetime({ offset: true }).or(z.string().min(10)),
   venue: z.string().max(80).optional(),
   matchday: z.number().int().min(1).max(99).default(1),
-  stage: z.enum(["league", "semi", "final", "other"]).default("league"),
+  stage: z.enum(MATCH_KINDS).default("league"),
+  stageId: id.optional(),
+  groupId: id.optional(),
+  round: z.string().trim().max(60).optional(),
 }).refine((m) => m.homeTeamId !== m.awayTeamId, "A team can't play itself");
 
 const generate = z.object({
@@ -79,12 +84,28 @@ export const POST = withAuth(async (req: NextRequest) => {
     }
     await Match.insertMany(docs);
     await audit(actor, "fixtures_generated", `${docs.length} matches`, { matchdays: days.length });
+    refreshLeaguePages();
     return NextResponse.json({ created: docs.length }, { status: 201 });
   }
 
   const s = single.safeParse(body);
   if (!s.success) throw new HttpError(400, s.error.issues[0]?.message ?? "Check the match details");
-  const m = await Match.create({ ...s.data, kickoffAt: new Date(s.data.kickoffAt), seasonId: season._id });
+  if (s.data.stageId) {
+    const st = await Stage.findOne({ _id: s.data.stageId, seasonId: season._id }).lean();
+    if (!st) throw new HttpError(404, "Stage not found");
+    if (s.data.groupId) {
+      const g = st.groups.find((x) => String(x._id) === s.data.groupId);
+      if (!g) throw new HttpError(404, "Group not found");
+      const inGroup = new Set(g.teamIds.map(String));
+      if (st.format === "groups" && (!inGroup.has(s.data.homeTeamId) || !inGroup.has(s.data.awayTeamId))) {
+        throw new HttpError(400, `Both teams must be in ${g.name}`);
+      }
+    }
+  } else if (s.data.groupId) {
+    throw new HttpError(400, "Choose a stage for the group");
+  }
+  const m = await Match.create({ ...s.data, round: s.data.round || undefined, kickoffAt: new Date(s.data.kickoffAt), seasonId: season._id });
   await audit(actor, "match_created", String(m._id));
+  refreshLeaguePages();
   return NextResponse.json({ match: serializeMatch(m.toObject()) }, { status: 201 });
 });

@@ -5,13 +5,18 @@ import mongoose, { Schema, Document, Model, Types } from "mongoose";
 export interface ISeason extends Document {
   name: string; // "Season 3"
   slug: string; // "season-3"
-  year: number;
+  /** 1, 2, 3… — orders seasons. */
+  number: number;
+  year?: number;
   status: "upcoming" | "registration" | "auction" | "ongoing" | "completed";
   registrationOpen: boolean;
   registrationCloseAt?: Date;
   auctionAt?: Date;
   kickoffAt?: Date;
-  champion?: Types.ObjectId;
+  /** Past seasons' clubs may not exist as Team documents, so results are stored as names. */
+  championName?: string;
+  runnerUpName?: string;
+  notes?: string;
   isCurrent: boolean;
 }
 
@@ -19,13 +24,16 @@ const SeasonSchema = new Schema<ISeason>(
   {
     name: { type: String, required: true },
     slug: { type: String, required: true, unique: true },
-    year: { type: Number, required: true },
+    number: { type: Number, index: true },
+    year: { type: Number },
     status: { type: String, enum: ["upcoming", "registration", "auction", "ongoing", "completed"], default: "upcoming" },
     registrationOpen: { type: Boolean, default: false },
     registrationCloseAt: Date,
     auctionAt: Date,
     kickoffAt: Date,
-    champion: { type: Schema.Types.ObjectId, ref: "Team" },
+    championName: { type: String, trim: true },
+    runnerUpName: { type: String, trim: true },
+    notes: { type: String, trim: true },
     isCurrent: { type: Boolean, default: false, index: true },
   },
   { timestamps: true }
@@ -119,5 +127,45 @@ export async function audit(actor: { sub: string; name: string }, action: string
 export async function currentSeason(): Promise<ISeason> {
   const s = await Season.findOne({ isCurrent: true });
   if (s) return s;
-  return Season.create({ name: "Season 3", slug: "season-3", year: new Date().getFullYear(), status: "registration", registrationOpen: true, isCurrent: true });
+  return Season.create({ name: "Season 3", slug: "season-3", number: 3, year: new Date().getFullYear(), status: "registration", registrationOpen: true, isCurrent: true });
 }
+
+/* ───────────── Stage (group stage, super round, knockout…) ───────────── */
+
+export interface IStageGroup {
+  _id: Types.ObjectId;
+  name: string;
+  teamIds: Types.ObjectId[];
+}
+
+export interface IStage extends Document {
+  seasonId: Types.ObjectId;
+  name: string;
+  order: number;
+  format: "groups" | "knockout";
+  /** Round-robin legs inside each group: 1 = single, 2 = home and away. */
+  legs: 1 | 2;
+  /** Informational: how many teams per group go through (used as the default when advancing). */
+  qualifyPerGroup?: number;
+  groups: IStageGroup[];
+}
+
+const StageGroupSchema = new Schema<IStageGroup>({
+  name: { type: String, required: true, trim: true },
+  teamIds: [{ type: Schema.Types.ObjectId, ref: "Team" }],
+});
+
+const StageSchema = new Schema<IStage>(
+  {
+    seasonId: { type: Schema.Types.ObjectId, ref: "Season", required: true, index: true },
+    name: { type: String, required: true, trim: true },
+    order: { type: Number, default: 1 },
+    format: { type: String, enum: ["groups", "knockout"], required: true },
+    legs: { type: Number, enum: [1, 2], default: 1 },
+    qualifyPerGroup: { type: Number, min: 0 },
+    groups: [StageGroupSchema],
+  },
+  { timestamps: true }
+);
+
+export const Stage: Model<IStage> = mongoose.models.Stage || mongoose.model<IStage>("Stage", StageSchema);

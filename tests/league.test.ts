@@ -93,3 +93,67 @@ describe("gemini request", async () => {
     }
   });
 });
+
+describe("fixture building blocks", async () => {
+  const { scheduleRoundRobin, splitIntoGroups, pickQualifiers, matchLabel, computeStandings } = await import("@/lib/league");
+  it("schedules a group: games per night, nights apart, IST kick-offs", () => {
+    const { fixtures, nextDayOffset } = scheduleRoundRobin(["A", "B", "C", "D"], 1, { startDate: "2026-12-05", kickoffTimes: ["19:00", "20:30"], daysBetween: 2 });
+    expect(fixtures).toHaveLength(6);
+    expect(fixtures[0].kickoffAt.toISOString()).toBe("2026-12-05T13:30:00.000Z"); // 19:00 IST
+    expect(fixtures[1].kickoffAt.toISOString()).toBe("2026-12-05T15:00:00.000Z"); // 20:30 IST, same night
+    expect(fixtures[2].kickoffAt.toISOString().slice(0, 10)).toBe("2026-12-07"); // matchday 2, two days later
+    expect(nextDayOffset).toBe(6);
+  });
+  it("double round doubles the games", () => {
+    expect(scheduleRoundRobin(["A", "B", "C"], 2, { startDate: "2026-12-05", kickoffTimes: ["19:00"], daysBetween: 1 }).fixtures).toHaveLength(6);
+  });
+  it("deals teams into balanced groups", () => {
+    expect(splitIntoGroups([1, 2, 3, 4, 5, 6, 7], 2)).toEqual([[1, 3, 5, 7], [2, 4, 6]]);
+  });
+  it("orders qualifiers A1, B1, A2, B2", () => {
+    const r = (h: string, a: string, hs: number, as: number) => ({ homeTeamId: h, awayTeamId: a, homeScore: hs, awayScore: as, kickoffAt: "2026-01-01", stage: "group" });
+    const A = computeStandings(["a1", "a2", "a3"], [r("a1", "a2", 2, 0), r("a2", "a3", 1, 0), r("a1", "a3", 1, 0)]);
+    const B = computeStandings(["b1", "b2"], [r("b2", "b1", 0, 3)]);
+    expect(pickQualifiers([A, B], 2)).toEqual(["a1", "b1", "a2", "b2"]);
+  });
+  it("labels matches", () => {
+    expect(matchLabel({ stage: "group", matchday: 2 }, "Group A")).toBe("Group A · Matchday 2");
+    expect(matchLabel({ stage: "semi", matchday: 1 })).toBe("Semi-final");
+    expect(matchLabel({ stage: "final", matchday: 1, round: "Grand final" })).toBe("Grand final");
+  });
+});
+
+describe("scheduleGroups", async () => {
+  const { scheduleGroups } = await import("@/lib/league");
+  it("interleaves groups by matchday and never double-books a team on one night", () => {
+    const fx = scheduleGroups([{ id: "A", teams: ["a1", "a2", "a3", "a4"] }, { id: "B", teams: ["b1", "b2", "b3", "b4"] }], 1, { startDate: "2026-12-05", kickoffTimes: ["18:00", "19:30", "21:00", "22:30"], daysBetween: 1 });
+    expect(fx).toHaveLength(12);
+    expect(fx.filter((f) => f.matchday === 1).map((f) => f.groupId)).toEqual(["A", "A", "B", "B"]);
+    const byNight = new Map<string, string[]>();
+    for (const f of fx) {
+      const night = f.kickoffAt.toISOString().slice(0, 10);
+      byNight.set(night, [...(byNight.get(night) ?? []), String(f.home), String(f.away)]);
+    }
+    for (const teams of byNight.values()) expect(new Set(teams).size).toBe(teams.length);
+  });
+});
+
+describe("seasonStats", async () => {
+  const { seasonStats } = await import("@/lib/league");
+  it("totals every player and team, results only from finished matches", () => {
+    const s = seasonStats([
+      { homeTeamId: "H", awayTeamId: "A", homeScore: 2, awayScore: 0, status: "ft", cleanSheetKeepers: ["gk"], motmPlayerId: "p1",
+        events: [{ type: "goal", teamId: "H", playerId: "p1", assistPlayerId: "p2" }, { type: "penalty_goal", teamId: "H", playerId: "p1" }, { type: "yellow", teamId: "A", playerId: "x" }] },
+      { homeTeamId: "A", awayTeamId: "H", homeScore: 1, awayScore: 1, status: "live",
+        events: [{ type: "own_goal", teamId: "H", playerId: "p2" }, { type: "goal", teamId: "H", playerId: "p1" }] },
+      { homeTeamId: "A", awayTeamId: "H", homeScore: 0, awayScore: 0, status: "scheduled", events: [{ type: "goal", teamId: "H", playerId: "p9" }] },
+    ]);
+    const p1 = s.players.find((p) => p.playerId === "p1")!;
+    expect(p1).toMatchObject({ goals: 3, penalties: 1, motm: 1 });
+    expect(s.players.find((p) => p.playerId === "p2")).toMatchObject({ assists: 1, ownGoals: 1 });
+    expect(s.players.find((p) => p.playerId === "gk")!.cleanSheets).toBe(1);
+    expect(s.players.find((p) => p.playerId === "p9")).toBeUndefined(); // scheduled match ignored
+    expect(s.teams.find((t) => t.teamId === "H")).toMatchObject({ played: 1, won: 1, gf: 2, ga: 0, cleanSheets: 1 });
+    expect(s.teams.find((t) => t.teamId === "A")).toMatchObject({ played: 1, lost: 1, yellows: 1 });
+  });
+});

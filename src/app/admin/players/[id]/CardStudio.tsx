@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Check, Download, Loader2, RefreshCcw, Sparkles, Undo2, Upload, X } from "lucide-react";
+import { ArrowLeft, Download, Loader2, RefreshCcw, Upload } from "lucide-react";
+import AiPhotoPanel from "./AiPhotoPanel";
 import AuctionCard, { type CardState } from "@/Components/cards/AuctionCard";
 import { AdminHeader } from "@/Components/admin/AdminShell";
 import { Field, Input, Panel, Select, SmallButton } from "@/Components/admin/fields";
@@ -18,7 +19,7 @@ import type { AdminPlayer } from "@/lib/serialize";
 
 const DEFAULT_TF = { scale: 1, x: 0, y: 0, rotate: 0 };
 
-export default function CardStudio({ initial }: { initial: AdminPlayer }) {
+export default function CardStudio({ initial, team }: { initial: AdminPlayer; team: { name: string; primaryColor: string } | null }) {
   const toast = useToast();
   const router = useRouter();
   const cardRef = useRef<HTMLDivElement>(null);
@@ -89,8 +90,25 @@ export default function CardStudio({ initial }: { initial: AdminPlayer }) {
     finally { setBusy(null); }
   }
 
+  async function uploadGeminiResult(file: File) {
+    setBusy("ai-cut");
+    setAiCut(null);
+    try {
+      const r = await makeCutout(file);
+      r.warnings.forEach((w) => toast(WARNING_TEXT[w], "info"));
+      setAiImage(URL.createObjectURL(file));
+      setAiCut({ blob: r.blob, url: r.previewUrl });
+    } catch (e) {
+      toast(`Couldn't cut out that image: ${(e as Error).message}`, "error");
+    } finally {
+      setBusy(null);
+    }
+  }
+
   async function discardAi() {
-    await api(`/api/admin/players/${p._id}/ai-photo`, { method: "DELETE" }).catch(() => {});
+    if (aiImage && !aiImage.startsWith("blob:")) {
+      await api(`/api/admin/players/${p._id}/ai-photo`, { method: "DELETE" }).catch(() => {});
+    }
     setAiImage(null);
     setAiCut(null);
   }
@@ -210,40 +228,21 @@ export default function CardStudio({ initial }: { initial: AdminPlayer }) {
             </div>
           </Panel>
 
-          <Panel title="AI card photo">
-            {!ai ? <p className="text-sm text-cream/50">Checking…</p> : !ai.configured ? (
-              <p className="text-sm text-cream/60">Add <code>GEMINI_API_KEY</code> to the server environment to turn on AI photos.</p>
-            ) : (
-              <>
-                <p className="text-xs text-cream/60">Same face, standing pose, plain jersey with no logos, on a clean background. Made by Google Gemini; nothing changes on the card until you choose <b>Use AI photo</b>.</p>
-                <div className="mt-3 flex flex-wrap gap-2">
-                  <SmallButton tone="gold" disabled={!!busy || aiCount >= ai.maxPerPlayer || p.status === "pending" || p.status === "rejected"} onClick={() => generateAi("league")}>
-                    {busy === "ai-league" ? <Loader2 size={12} className="inline animate-spin" /> : <Sparkles size={12} className="inline" />} League kit ({p.position})
-                  </SmallButton>
-                  {p.status === "sold" && (
-                    <SmallButton tone="gold" disabled={!!busy || aiCount >= ai.maxPerPlayer} onClick={() => generateAi("team")}>
-                      {busy === "ai-team" ? <Loader2 size={12} className="inline animate-spin" /> : <Sparkles size={12} className="inline" />} Team kit
-                    </SmallButton>
-                  )}
-                  {hasBackup && <SmallButton onClick={revertPhoto} disabled={!!busy}><Undo2 size={12} className="inline" /> Back to original photo</SmallButton>}
-                </div>
-                <p className="mt-2 text-[11px] text-cream/40">{aiCount} of {ai.maxPerPlayer} generations used for this player{p.status === "pending" ? " · approve the player first" : ""}.</p>
-                {(busy === "ai-league" || busy === "ai-team") && <p className="mt-2 text-xs text-gold">Generating… this can take up to a minute.</p>}
-                {busy === "ai-cut" && <p className="mt-2 text-xs text-gold">Cutting out the AI photo…</p>}
-                {aiImage && (
-                  <div className="mt-3 flex gap-3 border-t border-white/10 pt-3">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={aiImage} alt="AI-generated photo awaiting review" className="h-32 w-auto border border-white/10 bg-white/5 object-contain" />
-                    <div className="flex flex-col gap-2">
-                      <p className="text-xs text-cream/70">Check the face really looks like the player before using it.</p>
-                      <SmallButton tone="primary" disabled={!aiCut || !!busy} onClick={adoptAi}><Check size={12} className="inline" /> Use AI photo</SmallButton>
-                      <SmallButton disabled={!!busy} onClick={discardAi}><X size={12} className="inline" /> Discard</SmallButton>
-                    </div>
-                  </div>
-                )}
-              </>
-            )}
-          </Panel>
+          <AiPhotoPanel
+            player={p}
+            team={team}
+            api={ai}
+            aiCount={aiCount}
+            busy={busy}
+            hasBackup={hasBackup}
+            aiImage={aiImage}
+            aiReady={!!aiCut}
+            onGenerate={generateAi}
+            onUploadResult={uploadGeminiResult}
+            onAdopt={adoptAi}
+            onDiscard={discardAi}
+            onRevert={revertPhoto}
+          />
 
           <Panel title="Photo">
             <div className="flex flex-wrap gap-2">

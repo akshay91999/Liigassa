@@ -35,8 +35,16 @@ describe("automatic database setup", () => {
     expect(admin?.email).toBe("admin@liigassa.test");
     expect(await bcrypt.compare("first-password", admin!.passwordHash)).toBe(true);
     expect(await Season.countDocuments({ isCurrent: true })).toBe(1);
+    expect(await Season.countDocuments()).toBe(3);
     expect(await Team.countDocuments()).toBe(7);
     expect(await Team.exists({ slug: "choramukk-fc", crest: "/teams/team1.jpeg" })).not.toBeNull();
+    const { Album } = await import("@/models/Content");
+    const s1 = await Album.findOne({ slug: "season-1" }).lean();
+    expect(s1?.photos).toHaveLength(19);
+    expect(s1?.seasonName).toBe("Season 1");
+    const pastSeasons = await Season.find({ isCurrent: false }).sort({ number: 1 }).lean();
+    expect(pastSeasons.map((x) => [x.name, x.championName ?? null])).toEqual([["Season 1", "United FC Anthoor"], ["Season 2", null]]);
+    expect((await Season.findOne({ isCurrent: true }).lean())?.number).toBe(3);
     const old = await Player.findOne({ email: "k@x.test" }).lean();
     expect(old).toMatchObject({ position: "Goalkeeper", status: "pending", regNo: "LG-0001" });
   });

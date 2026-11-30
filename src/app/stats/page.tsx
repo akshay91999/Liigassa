@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import TornTitle from "@/Components/ui/TornTitle";
-import { getLeaders, getSeasonAndTeams } from "@/lib/public/data";
+import Link from "next/link";
+import { getFullStats, getLeaders, getSeasonAndTeams } from "@/lib/public/data";
+import { PageActions, StatsPdfButton } from "@/Components/league/PdfButtons";
 import { themeFor } from "@/lib/positions";
 
 export const metadata: Metadata = { title: "Stats", description: "Golden boot, playmaker, golden glove and more from Red Star Liigassa." };
@@ -17,11 +19,16 @@ const BOARDS = [
 
 export default async function StatsPage() {
   let data: Awaited<ReturnType<typeof getLeaders>> | null = null;
+  let full: Awaited<ReturnType<typeof getFullStats>> | null = null;
   let teams: Record<string, string> = {};
+  let teamList: { _id: string; name: string }[] = [];
+  let seasonName = "Season 3";
   try {
     const st = await getSeasonAndTeams();
     teams = Object.fromEntries(st.teams.map((t) => [t._id, t.name]));
-    data = await getLeaders(st.season.id);
+    teamList = st.teams.map((t) => ({ _id: t._id, name: t.name }));
+    seasonName = st.season.name;
+    [data, full] = await Promise.all([getLeaders(st.season.id), getFullStats(st.season.id)]);
   } catch (e) {
     console.error("stats unavailable", (e as Error).message);
   }
@@ -30,6 +37,11 @@ export default async function StatsPage() {
     <section className="min-h-screen px-4 pt-28 pb-20 md:px-6">
       <div className="mx-auto max-w-7xl">
         <TornTitle eyebrow="Leaderboards" title="Stats" accent="Who's running the league" />
+        {full && full.players.length > 0 && (
+          <PageActions>
+            <StatsPdfButton players={full.players} teamStats={full.teams} playerInfo={full.playerInfo} teams={teamList} seasonName={seasonName} />
+          </PageActions>
+        )}
         <div className="mt-10 grid gap-6 md:grid-cols-2 xl:grid-cols-3">
           {BOARDS.map((b) => {
             const rows = data?.boards[b.key] ?? [];
@@ -72,6 +84,64 @@ export default async function StatsPage() {
             );
           })}
         </div>
+
+        {full && full.players.length > 0 && (
+          <div className="mt-14">
+            <h2 className="mb-4 font-display text-2xl tracking-wide uppercase">Every player</h2>
+            <div className="overflow-x-auto border border-white/10">
+              <table className="w-full min-w-[760px] text-sm">
+                <thead className="bg-ink-2 font-cond text-[11px] tracking-[0.2em] text-muted uppercase">
+                  <tr>
+                    <th className="p-3 text-left">Player</th><th className="p-3 text-left">Team</th>
+                    <th className="p-3">Goals</th><th className="p-3">Assists</th><th className="p-3">Pens</th><th className="p-3">OG</th>
+                    <th className="p-3">Yellow</th><th className="p-3">Red</th><th className="p-3">Clean sheets</th><th className="p-3">MOTM</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/5">
+                  {full.players.map((p) => {
+                    const info = full!.playerInfo[p.playerId];
+                    return (
+                      <tr key={p.playerId}>
+                        <td className="p-3">
+                          <Link href={`/players/${p.playerId}`} className="flex items-center gap-2 hover:text-gold">
+                            <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: themeFor(info?.position ?? "").accent }} />
+                            {info?.fullname ?? "Unknown"}
+                          </Link>
+                        </td>
+                        <td className="p-3 text-cream/60">{info?.teamId ? teams[info.teamId] : ""}</td>
+                        <td className="p-3 text-center font-display text-gold">{p.goals}</td>
+                        <td className="p-3 text-center">{p.assists}</td>
+                        <td className="p-3 text-center">{p.penalties}</td>
+                        <td className="p-3 text-center">{p.ownGoals}</td>
+                        <td className="p-3 text-center">{p.yellows}</td>
+                        <td className="p-3 text-center">{p.reds}</td>
+                        <td className="p-3 text-center">{p.cleanSheets}</td>
+                        <td className="p-3 text-center">{p.motm}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            <h2 className="mt-12 mb-4 font-display text-2xl tracking-wide uppercase">Teams</h2>
+            <div className="overflow-x-auto border border-white/10">
+              <table className="w-full min-w-[640px] text-sm">
+                <thead className="bg-ink-2 font-cond text-[11px] tracking-[0.2em] text-muted uppercase">
+                  <tr><th className="p-3 text-left">Team</th><th className="p-3">P</th><th className="p-3">W</th><th className="p-3">D</th><th className="p-3">L</th><th className="p-3">GF</th><th className="p-3">GA</th><th className="p-3">Clean sheets</th><th className="p-3">Yellow</th><th className="p-3">Red</th></tr>
+                </thead>
+                <tbody className="divide-y divide-white/5">
+                  {[...full.teams].sort((a, b) => b.gf - a.gf).map((t) => (
+                    <tr key={t.teamId}>
+                      <td className="p-3">{teams[t.teamId] ?? "?"}</td>
+                      {[t.played, t.won, t.drawn, t.lost, t.gf, t.ga, t.cleanSheets, t.yellows, t.reds].map((v, i) => <td key={i} className="p-3 text-center">{v}</td>)}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
       </div>
     </section>
   );

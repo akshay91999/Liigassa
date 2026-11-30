@@ -68,16 +68,4 @@ export async function editImage(opts: { prompt: string; image: Buffer; mimeType:
   return { buffer: Buffer.from(img.data, "base64"), mimeType: img.mimeType };
 }
 
-/** Prompt for a card photo: same person, standing pose, plain kit, plain background for cut-out. */
-export function cardPhotoPrompt(opts: { kitColor: string; kitColorName: string; trim: string; goalkeeper: boolean; teamName?: string }) {
-  return [
-    "Edit this photo of a real amateur footballer for their official league player card.",
-    "IDENTITY: keep this exact person. Do not change the face, facial features, skin tone, hairstyle, facial hair, glasses, age or body build. The face must stay recognisably the same person.",
-    `OUTFIT: dress them in a short-sleeved football ${opts.goalkeeper ? "goalkeeper " : ""}jersey, ${opts.kitColorName} (${opts.kitColor}) with ${opts.trim} trim on the collar and sleeves, matching shorts.`,
-    "The jersey must have NO text, NO numbers, NO badges, NO brand logos and NO sponsor names.",
-    "POSE: standing, body turned slightly, facing the camera, confident athletic pose (arms crossed or hands on hips), framed from just above the head down to the thighs, head near the top of the frame.",
-    "BACKGROUND: plain, flat, light grey studio background with no shadows on it, nothing else in the frame.",
-    "LIGHTING: soft, even studio lighting. Photorealistic, sharp, natural skin texture. No filters, no cartoon style, no added accessories.",
-    opts.teamName ? `This is their kit for ${opts.teamName}, but do not write the team name anywhere.` : "",
-  ].filter(Boolean).join("\n");
-}
+export { cardPhotoPrompt } from "./prompt";

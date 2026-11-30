@@ -14,7 +14,8 @@ import mongoose from "mongoose";
 import User from "@/models/User";
 import Player from "@/models/Player";
 import Counter, { nextSequence } from "@/models/Counter";
-import { Team, currentSeason } from "@/models/League";
+import { Season, Team, currentSeason } from "@/models/League";
+import { Album } from "@/models/Content";
 // Imported so their schemas are registered before syncIndexes runs.
 import "@/models/Auction";
 import "@/models/Match";
@@ -103,6 +104,38 @@ export async function runBootstrap(opts: { log?: (msg: string) => void; resetAdm
       { $set: { aiGenerations: 0 } }
     );
     if (r.modifiedCount) log(`✔ reset AI photo allowance for ${r.modifiedCount} player(s)`);
+  }
+
+  // 4c2. one-time: record the past seasons so their champions can be shown and edited.
+  //      Season 1's champion comes from the original site footer; Season 2's is left for the admin.
+  if (await once("past-seasons")) {
+    if (!season.number) {
+      const n = Number(/(\d+)/.exec(season.name)?.[1]);
+      if (n) await Season.updateOne({ _id: season._id }, { $set: { number: n } });
+    }
+    const past = [
+      { name: "Season 1", slug: "season-1", number: 1, championName: "United FC Anthoor" },
+      { name: "Season 2", slug: "season-2", number: 2 },
+    ];
+    for (const s of past) {
+      const r = await Season.updateOne({ slug: s.slug }, { $setOnInsert: { ...s, status: "completed", registrationOpen: false, isCurrent: false } }, { upsert: true });
+      if (r.upsertedCount) log(`✔ past season recorded: ${s.name}`);
+    }
+  }
+
+  // 4d. one-time: the photos shipped in /public/previousseason are from Season 1.
+  //     Make them a normal album so admins can rename, trim or reorder them.
+  if (await once("season1-album")) {
+    if (!(await Album.exists({ slug: "season-1" }))) {
+      await Album.create({
+        title: "Season 1",
+        slug: "season-1",
+        seasonName: "Season 1",
+        photos: Array.from({ length: 19 }, (_, i) => ({ url: `/previousseason/prevseason${i + 1}.jpeg` })),
+        published: true,
+      });
+      log("✔ Season 1 gallery album created");
+    }
   }
 
   // 5. legacy registrations (cheap no-ops once migrated)

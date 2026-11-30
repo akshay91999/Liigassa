@@ -9,7 +9,7 @@ import { BrushNet, CrestWatermark, Scribble } from "@/Components/ui/Brand";
 const TIMELINE = [
   { year: "1978", title: "Red Star Thaliyil", text: "The club that organises Liigassa is founded in Thaliyil." },
   { year: "Season 1", title: "Liigassa kicks off", text: "Anthoor's local league is born: teams, a trophy and nights under the floodlights." },
-  { year: "Season 2", title: "Bigger and louder", text: "More teams, more matches. United FC Anthoor lift the trophy." },
+  { year: "Season 2", title: "Bigger and louder", text: "More teams, more matches, bigger crowds under the lights." },
   { year: "Season 3", title: "The live auction", text: "Players register online, get their own auction card and go under the hammer live." },
 ];
 

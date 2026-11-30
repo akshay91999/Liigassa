@@ -14,7 +14,6 @@ import type { getHomeData } from "@/lib/public/data";
 
 type Data = Awaited<ReturnType<typeof getHomeData>>;
 
-const GALLERY = [10, 3, 7, 12, 16, 5];
 
 function Hero({ data }: { data: Data | null }) {
   const ref = useRef<HTMLElement>(null);
@@ -120,7 +119,7 @@ export default function HomeView({ data }: { data: Data | null }) {
         data?.season.registrationOpen ? "Season 3 registrations open" : "Season 3",
         "Watch the player auction live",
         `${data?.counts.registered ?? 0} players registered`,
-        `Season 2 champions: ${data?.champion ?? "United FC Anthoor"}`,
+        ...(data?.champion ? [`${data.champion.season} champions: ${data.champion.team}`] : []),
         "Organised by Red Star Thaliyil since 1978",
       ]} />
 
@@ -203,20 +202,22 @@ export default function HomeView({ data }: { data: Data | null }) {
         </div>
       </section>
 
-      {/* champions */}
+      {/* champions — only when a past season's champion has been recorded */}
+      {data?.champion && (
       <section className="relative overflow-hidden">
         <div className="relative h-[70vh] min-h-[420px]">
           <Image src="/previousseason/prevseason10.jpeg" alt="Liigassa trophies under the floodlights" fill sizes="100vw" className="object-cover" />
           <div className="absolute inset-0 bg-gradient-to-r from-ink via-ink/70 to-transparent" />
           <div className="relative mx-auto flex h-full max-w-7xl flex-col justify-center px-4 md:px-6">
             <Trophy className="text-gold" size={40} />
-            <p className="mt-4 font-cond text-sm tracking-[0.35em] text-gold uppercase">Season 2 champions</p>
-            <h2 className="grid-paper torn mt-3 w-fit px-6 py-2 font-dirt text-5xl text-ink uppercase md:text-7xl">{data?.champion ?? "United FC Anthoor"}</h2>
+            <p className="mt-4 font-cond text-sm tracking-[0.35em] text-gold uppercase">{data.champion.season} champions</p>
+            <h2 className="grid-paper torn mt-3 w-fit px-6 py-2 font-dirt text-5xl text-ink uppercase md:text-7xl">{data.champion.team}</h2>
             <p className="mt-6 max-w-md font-marker text-xl">Who lifts it this time?</p>
-            <div className="mt-6"><Button href="/gallery" variant="ghost">Relive Season 2</Button></div>
+            <div className="mt-6"><Button href="/gallery" variant="ghost">Relive past seasons</Button></div>
           </div>
         </div>
       </section>
+      )}
 
       {/* gallery teaser */}
       <section className="mx-auto max-w-7xl px-4 py-16 md:px-6">
@@ -225,10 +226,10 @@ export default function HomeView({ data }: { data: Data | null }) {
           <Link href="/gallery" className="font-cond text-sm tracking-[0.2em] text-gold uppercase hover:underline">Open →</Link>
         </div>
         <div className="mt-8 grid grid-cols-2 gap-3 md:grid-cols-3">
-          {GALLERY.map((n, i) => (
-            <motion.div key={n} initial={{ opacity: 0, y: 30 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: i * 0.06 }}
+          {(data?.galleryPhotos ?? [10, 3, 7, 12, 16, 5].map((n) => `/previousseason/prevseason${n}.jpeg`)).map((src, i) => (
+            <motion.div key={src} initial={{ opacity: 0, y: 30 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: i * 0.06 }}
               className={`relative overflow-hidden ${i === 0 ? "row-span-2 aspect-[3/4] md:aspect-auto" : "aspect-[4/3]"}`}>
-              <Image src={`/previousseason/prevseason${n}.jpeg`} alt="" fill sizes="(max-width:768px) 50vw, 33vw" className="object-cover transition duration-700 hover:scale-110" />
+              <Image src={src} alt="" fill sizes="(max-width:768px) 50vw, 33vw" className="object-cover transition duration-700 hover:scale-110" unoptimized={src.startsWith("http")} />
             </motion.div>
           ))}
         </div>

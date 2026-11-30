@@ -8,6 +8,7 @@ import { Field, Input, Panel, Select, SmallButton } from "@/Components/admin/fie
 import { useToast } from "@/Components/ui/Toast";
 import { api } from "@/lib/api-client";
 import type { PublicMatch } from "@/lib/public/data";
+import { matchLabel } from "@/lib/league";
 import type { PublicPlayer } from "@/lib/serialize";
 
 interface TeamLite { _id: string; name: string }
@@ -70,6 +71,38 @@ export default function RunMatch({ params }: { params: Promise<{ id: string }> }
         {m.status === "ft" && <SmallButton onClick={() => patch({ status: "live" })}>Reopen</SmallButton>}
         {m.status === "scheduled" && <SmallButton onClick={() => patch({ status: "postponed" })}>Postpone</SmallButton>}
         {m.status === "postponed" && <SmallButton onClick={() => patch({ status: "scheduled" })}>Reschedule</SmallButton>}
+      </div>
+
+      <div className="mb-6">
+        <Panel title={`Match details · ${matchLabel(m)}`}>
+          <form
+            key={m.version}
+            className="grid gap-3 md:grid-cols-6"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const fd = new FormData(e.currentTarget);
+              const ko = String(fd.get("kickoffAt") || "");
+              patch({
+                kickoffAt: ko ? new Date(ko).toISOString() : undefined,
+                venue: String(fd.get("venue") ?? ""),
+                matchday: Number(fd.get("matchday")) || 1,
+                stage: String(fd.get("stage")),
+                round: String(fd.get("round") ?? ""),
+              }, "Match details saved");
+            }}
+          >
+            <Field label="Kick-off"><Input name="kickoffAt" type="datetime-local" defaultValue={new Date(new Date(m.kickoffAt).getTime() - new Date(m.kickoffAt).getTimezoneOffset() * 60000).toISOString().slice(0, 16)} /></Field>
+            <Field label="Venue"><Input name="venue" defaultValue={m.venue ?? ""} /></Field>
+            <Field label="Matchday"><Input name="matchday" type="number" min={1} defaultValue={m.matchday} /></Field>
+            <Field label="Match type">
+              <Select name="stage" defaultValue={m.stage}>
+                {[["group", "Group match"], ["league", "League match"], ["round16", "Round of 16"], ["quarter", "Quarter-final"], ["semi", "Semi-final"], ["third", "Third place"], ["final", "Final"], ["other", "Other"]].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+              </Select>
+            </Field>
+            <Field label="Label" hint="Overrides the automatic name"><Input name="round" defaultValue={m.round ?? ""} placeholder="Semi-final 1" /></Field>
+            <div className="flex items-end"><SmallButton type="submit" tone="primary">Save details</SmallButton></div>
+          </form>
+        </Panel>
       </div>
 
       <div className="grid gap-6 xl:grid-cols-2">

@@ -1,47 +1,74 @@
 import type { Metadata } from "next";
 import MatchCard from "@/Components/league/MatchCard";
+import { FixturesPdfButton, PageActions } from "@/Components/league/PdfButtons";
 import TornTitle from "@/Components/ui/TornTitle";
-import { getMatches, getSeasonAndTeams, type PublicMatch } from "@/lib/public/data";
+import { getLeagueView, type PublicMatch } from "@/lib/public/data";
+import { matchLabel } from "@/lib/league";
 
-export const metadata: Metadata = { title: "Fixtures and results", description: "Every Red Star Liigassa match: kick-off times, live scores and results." };
+export const metadata: Metadata = { title: "Fixtures and results", description: "Every Red Star Liigassa match: groups, knockouts, kick-off times, live scores and results." };
 export const revalidate = 30;
 
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div className="mt-10">
+      <p className="mb-3 flex items-center gap-3 font-cond text-sm tracking-[0.3em] text-gold uppercase"><span className="h-[2px] w-8 bg-gold" />{title}</p>
+      {children}
+    </div>
+  );
+}
+
 export default async function FixturesPage() {
-  let matches: PublicMatch[] = [];
-  let teams: Awaited<ReturnType<typeof getSeasonAndTeams>>["teams"] = [];
-  let seasonName = "Season 3";
+  let view: Awaited<ReturnType<typeof getLeagueView>> | null = null;
   try {
-    const st = await getSeasonAndTeams();
-    teams = st.teams;
-    seasonName = st.season.name;
-    matches = await getMatches(st.season.id);
+    view = await getLeagueView();
   } catch (e) {
     console.error("fixtures unavailable", (e as Error).message);
   }
-  const byTeam = Object.fromEntries(teams.map((t) => [t._id, t]));
-  const groups = new Map<string, PublicMatch[]>();
-  for (const m of matches) {
-    const key = m.stage === "league" ? `Matchday ${m.matchday}` : m.stage === "final" ? "Final" : m.stage === "semi" ? "Semi-finals" : "Other matches";
-    groups.set(key, [...(groups.get(key) ?? []), m]);
-  }
+  const teams = Object.fromEntries((view?.teams ?? []).map((t) => [t._id, t]));
+  const matches = view?.matches ?? [];
+  const stages = view?.stages ?? [];
+  const groupName = new Map(stages.flatMap((s) => s.groups.map((g) => [g._id, g.name] as const)));
   const live = matches.filter((m) => m.status === "live" || m.status === "ht");
+  const cards = (ms: PublicMatch[]) => (
+    <div className="grid gap-3 md:grid-cols-2">
+      {ms.map((m) => <MatchCard key={m._id} match={m} teams={teams} label={matchLabel(m, m.groupId ? groupName.get(m.groupId) : null)} />)}
+    </div>
+  );
+  const byMatchday = (ms: PublicMatch[]) => {
+    const days = new Map<number, PublicMatch[]>();
+    ms.forEach((m) => days.set(m.matchday, [...(days.get(m.matchday) ?? []), m]));
+    return [...days.entries()].sort((a, b) => a[0] - b[0]);
+  };
+  const loose = matches.filter((m) => !m.stageId);
 
   return (
     <section className="min-h-screen px-4 pt-28 pb-20 md:px-6">
       <div className="mx-auto max-w-5xl">
-        <TornTitle eyebrow={seasonName} title="Fixtures" accent="Results and kick-offs" />
-        {live.length > 0 && (
-          <div className="mt-10">
-            <p className="mb-3 font-cond text-xs tracking-[0.3em] text-crimson uppercase">● Live now</p>
-            <div className="grid gap-3 md:grid-cols-2">{live.map((m) => <MatchCard key={m._id} match={m} teams={byTeam} />)}</div>
-          </div>
+        <TornTitle eyebrow={view?.season.name ?? "Season 3"} title="Fixtures" accent="Results and kick-offs" />
+        {matches.length > 0 && view && (
+          <PageActions><FixturesPdfButton matches={matches} teams={view.teams} stages={stages} seasonName={view.season.name} /></PageActions>
         )}
-        {[...groups.entries()].map(([label, ms]) => (
-          <div key={label} className="mt-10">
-            <p className="mb-3 flex items-center gap-3 font-cond text-sm tracking-[0.3em] text-gold uppercase"><span className="h-[2px] w-8 bg-gold" />{label}</p>
-            <div className="grid gap-3 md:grid-cols-2">{ms.map((m) => <MatchCard key={m._id} match={m} teams={byTeam} />)}</div>
-          </div>
+
+        {live.length > 0 && <Section title="● Live now">{cards(live)}</Section>}
+
+        {stages.map((s) => {
+          const ms = matches.filter((m) => m.stageId === s._id);
+          if (!ms.length) return null;
+          if (s.format === "knockout") return <Section key={s._id} title={s.name}>{cards(ms)}</Section>;
+          return (
+            <div key={s._id}>
+              {byMatchday(ms).map(([day, dms]) => <Section key={`${s._id}-${day}`} title={`${s.name} · Matchday ${day}`}>{cards(dms)}</Section>)}
+            </div>
+          );
+        })}
+
+        {loose.length > 0 && byMatchday(loose.filter((m) => m.stage === "league" || m.stage === "group")).map(([day, dms]) => (
+          <Section key={`league-${day}`} title={`Matchday ${day}`}>{cards(dms)}</Section>
         ))}
+        {loose.filter((m) => m.stage !== "league" && m.stage !== "group").length > 0 && (
+          <Section title="Knockouts">{cards(loose.filter((m) => m.stage !== "league" && m.stage !== "group"))}</Section>
+        )}
+
         {matches.length === 0 && <p className="mt-12 border border-dashed border-white/15 p-10 text-center text-cream/50">Fixtures are published after the player auction.</p>}
       </div>
     </section>

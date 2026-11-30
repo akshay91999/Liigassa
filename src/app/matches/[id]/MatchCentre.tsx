@@ -1,6 +1,7 @@
 "use client";
 
 import { readJson } from "@/lib/api-client";
+import { matchLabel } from "@/lib/league";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
@@ -78,7 +79,7 @@ export default function MatchCentre({ initial, teams }: { initial: PublicMatch; 
           <div className="flex items-center justify-center gap-3">
             {live ? <LiveDot label={match.status === "ht" ? "HALF TIME" : "LIVE"} /> : <span className="bg-white/10 px-3 py-1 font-cond text-[11px] tracking-[0.2em] uppercase">{match.status === "ft" ? "Full time" : match.status === "postponed" ? "Postponed" : new Date(match.kickoffAt).toLocaleString("en-IN", { weekday: "long", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}</span>}
           </div>
-          <p className="mt-2 font-cond text-xs tracking-[0.3em] text-cream/60 uppercase">{match.stage === "league" ? `Matchday ${match.matchday}` : match.stage}{match.venue ? ` · ${match.venue}` : ""}</p>
+          <p className="mt-2 font-cond text-xs tracking-[0.3em] text-cream/60 uppercase">{matchLabel(match)}{match.venue ? ` · ${match.venue}` : ""}</p>
           <div className="mt-8 grid grid-cols-[1fr_auto_1fr] items-center gap-4">
             <div className="flex flex-col items-center gap-3"><Crest team={h} size={110} /><p className="font-display text-xl uppercase md:text-3xl">{h?.name}</p></div>
             <AnimatePresence mode="popLayout">
