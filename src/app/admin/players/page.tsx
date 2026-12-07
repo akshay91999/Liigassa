@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { cld } from "@/lib/img";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AdminHeader } from "@/Components/admin/AdminShell";
@@ -12,7 +13,7 @@ import { Badge } from "@/Components/ui/primitives";
 import { useToast } from "@/Components/ui/Toast";
 import { api, inr } from "@/lib/api-client";
 import { themeFor, POSITION_THEMES } from "@/lib/positions";
-import { ageFromDob } from "@/lib/validation/player";
+import { ageFromDob } from "@/lib/age";
 import { cardFilename, cardsToZip } from "@/lib/cardExport";
 import type { AdminPlayer } from "@/lib/serialize";
 
@@ -59,6 +60,12 @@ function PlayersAdmin() {
     if (!s) return players;
     return players.filter((p) => [p.fullname, p.regNo, p.phone, p.place, p.email].some((v) => v?.toLowerCase().includes(s)));
   }, [players, q]);
+
+  // Render 50 rows at a time; filters/search start again from the top.
+  const PAGE = 50;
+  const listKey = `${q}|${status}|${position}|${players.length}`;
+  const [rowsShown, setRowsShown] = useState({ key: listKey, n: PAGE });
+  const rowLimit = rowsShown.key === listKey ? rowsShown.n : PAGE;
 
   const setFilter = (k: string, v: string) => {
     const p = new URLSearchParams(sp.toString());
@@ -167,7 +174,7 @@ function PlayersAdmin() {
               </tr>
             ))}
             {!loading && visible.length === 0 && <tr><td colSpan={8} className="p-6 text-center text-cream/50">No players match.</td></tr>}
-            {visible.map((p) => {
+            {visible.slice(0, rowLimit).map((p) => {
               const t = themeFor(p.position);
               return (
                 <tr key={p._id} className={selected.has(p._id) ? "bg-white/5" : ""}>
@@ -175,7 +182,7 @@ function PlayersAdmin() {
                   <td className="p-3">
                     <div className="flex items-center gap-3">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={p.image} alt="" className="h-11 w-11 object-cover object-top" style={{ background: `${t.accent}33` }} />
+                      <img src={cld(p.image, 96)} alt="" loading="lazy" decoding="async" className="h-11 w-11 object-cover object-top" style={{ background: `${t.accent}33` }} />
                       <div><p className="font-medium">{p.fullname}</p><p className="text-xs text-cream/50">{p.regNo} · {p.place}</p></div>
                     </div>
                   </td>
@@ -191,6 +198,13 @@ function PlayersAdmin() {
           </tbody>
         </table>
       </div>
+      {visible.length > rowLimit && (
+        <div className="mt-4 flex items-center justify-center gap-3 text-sm text-cream/60">
+          Showing {rowLimit} of {visible.length}
+          <SmallButton onClick={() => setRowsShown({ key: listKey, n: rowLimit + PAGE })}>Show {Math.min(PAGE, visible.length - rowLimit)} more</SmallButton>
+          <SmallButton onClick={() => setRowsShown({ key: listKey, n: visible.length })}>Show all</SmallButton>
+        </div>
+      )}
 
       {/* off-screen cards for ZIP export */}
       {exporting !== null && (

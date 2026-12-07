@@ -6,7 +6,7 @@ import { connectDB } from "@/lib/mongodb";
 import Player, { PUBLIC_STATUSES } from "@/models/Player";
 import { Team } from "@/models/League";
 import { themeFor } from "@/lib/positions";
-import { ageFromDob } from "@/lib/validation/player";
+import { ageFromDob } from "@/lib/age";
 
 export const runtime = "nodejs";
 

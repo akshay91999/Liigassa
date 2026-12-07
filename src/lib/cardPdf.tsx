@@ -4,7 +4,7 @@ import { createRoot } from "react-dom/client";
 import AuctionCard from "@/Components/cards/AuctionCard";
 import { cardToJpeg, settle } from "@/lib/cardExport";
 import { downloadCardsPdf, pdfInr as inr } from "@/lib/pdf";
-import { ageFromDob } from "@/lib/validation/player";
+import { ageFromDob } from "@/lib/age";
 import type { PublicPlayer } from "@/lib/serialize";
 
 const BATCH = 6;

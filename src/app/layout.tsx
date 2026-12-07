@@ -4,7 +4,7 @@ import { fontVariables } from "./fonts";
 import Navbar from "@/Components/Navbar";
 import Footer from "@/Components/Footer";
 import { ToastProvider } from "@/Components/ui/Toast";
-import { DialogProvider } from "@/Components/ui/form";
+import { DialogProvider } from "@/Components/ui/dialog";
 import { PwaRegister } from "@/Components/NotifyButton";
 import NavProgress from "@/Components/NavProgress";
 import RouterFresh from "@/Components/RouterFresh";

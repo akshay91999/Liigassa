@@ -6,14 +6,8 @@ export const MAX_AGE = 50;
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 export const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
-export function ageFromDob(dob: string, now = new Date()): number | null {
-  const d = new Date(dob);
-  if (Number.isNaN(d.getTime())) return null;
-  let age = now.getFullYear() - d.getFullYear();
-  const m = now.getMonth() - d.getMonth();
-  if (m < 0 || (m === 0 && now.getDate() < d.getDate())) age--;
-  return age;
-}
+import { ageFromDob } from "@/lib/age";
+export { ageFromDob };
 
 export const playerRegistrationSchema = z.object({
   fullname: z

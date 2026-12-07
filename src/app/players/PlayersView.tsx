@@ -122,7 +122,7 @@ export default function PlayersView({ players, teams }: { players: PublicPlayer[
               className="cv-auto text-left"
               aria-label={`Open ${p.fullname}'s card`}
             >
-              <AuctionCard player={p} state={p.status === "sold" ? "sold" : "approved"} soldTo={teamName(p.teamId)} animate={false} />
+              <AuctionCard player={p} state={p.status === "sold" ? "sold" : "approved"} soldTo={teamName(p.teamId)} animate={false} photo="thumb" priority={i < 3} />
             </motion.button>
           ))}
         </div>

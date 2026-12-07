@@ -21,7 +21,11 @@ async function frozen<T>(el: HTMLElement, fn: () => Promise<T>): Promise<T> {
   try {
     // let the style change apply, and make sure every image inside (the player photo) is decoded
     await settle();
-    await Promise.all([...el.querySelectorAll("img")].map((img) => (img.complete ? img.decode().catch(() => {}) : new Promise((r) => { img.onload = img.onerror = r; }))));
+    await Promise.all([...el.querySelectorAll("img")].map((img) => {
+      img.loading = "eager"; // a lazy (grid) photo must load now
+      const ready = img.complete ? img.decode().catch(() => {}) : new Promise((r) => { img.addEventListener("load", r, { once: true }); img.addEventListener("error", r, { once: true }); });
+      return Promise.race([ready, new Promise((r) => setTimeout(r, 6000))]);
+    }));
     return await fn();
   } finally {
     el.removeAttribute("data-exporting");

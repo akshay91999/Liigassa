@@ -3,7 +3,7 @@
 import { forwardRef, type CSSProperties } from "react";
 import { themeFor } from "@/lib/positions";
 import { cld } from "@/lib/img";
-import { ageFromDob } from "@/lib/validation/player";
+import { ageFromDob } from "@/lib/age";
 import type { PhotoTransform } from "@/lib/constants";
 
 export type CardState = "pending" | "approved" | "on_block" | "sold" | "unsold";
@@ -43,8 +43,12 @@ const AuctionCard = forwardRef<HTMLDivElement, {
   soldTo?: string | null;
   season?: string;
   animate?: boolean;
+  /** "thumb" for grids: a smaller photo that loads when scrolled near. "full" (default) for big cards and downloads. */
+  photo?: "thumb" | "full";
+  /** Load the photo straight away even as a thumb (cards visible when the page opens). */
+  priority?: boolean;
   className?: string;
-}>(function AuctionCard({ player, state = "approved", soldTo, season = "SEASON 3", animate = true, className = "" }, ref) {
+}>(function AuctionCard({ player, state = "approved", soldTo, season = "SEASON 3", animate = true, photo = "full", priority = false, className = "" }, ref) {
   const t = themeFor(player.position);
   const age = player.age ?? (player.dob ? ageFromDob(player.dob) : null);
   const name = player.fullname.toUpperCase();
@@ -128,10 +132,12 @@ const AuctionCard = forwardRef<HTMLDivElement, {
         {player.image ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
-            src={cld(player.image, 900)}
+            src={cld(player.image, photo === "thumb" ? 640 : 1000)}
             alt={player.fullname}
             crossOrigin="anonymous"
             decoding="async"
+            loading={photo === "thumb" && !priority ? "lazy" : "eager"}
+            fetchPriority={priority ? "high" : undefined}
             draggable={false}
             className="absolute bottom-0 left-1/2 h-full w-auto max-w-none object-contain object-bottom"
             style={{

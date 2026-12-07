@@ -82,7 +82,7 @@ export default function SquadView({ team, teams, players, matches, seasonName }:
               <div className="grid gap-5 md:grid-cols-2">
                 {list.map((p, i) => (
                   <motion.div key={p._id} initial={{ opacity: 0, y: 30 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: i * 0.05 }} whileHover={{ y: -6 }}>
-                    <AuctionCard player={p} state="sold" soldTo={team.name} animate={false} />
+                    <AuctionCard player={p} state="sold" soldTo={team.name} animate={false} photo="thumb" />
                   </motion.div>
                 ))}
               </div>
