@@ -22,7 +22,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   if (!d) return {};
   const h = d.teams[d.match.homeTeamId]?.name, a = d.teams[d.match.awayTeamId]?.name;
   const score = d.match.status === "scheduled" ? "vs" : `${d.match.homeScore}–${d.match.awayScore}`;
-  return { title: `${h} ${score} ${a}`, description: `Live score, goals and cards: ${h} v ${a} in Red Star Liigassa.` };
+  return { title: `${h} ${score} ${a}`, description: `Live score, goals and cards: ${h} v ${a} in Red Star Liigassa.`, alternates: { canonical: `/matches/${d.match._id}` } };
 }
 
 export default async function MatchPage({ params }: { params: Promise<{ id: string }> }) {
@@ -40,6 +40,9 @@ export default async function MatchPage({ params }: { params: Promise<{ id: stri
     homeTeam: { "@type": "SportsTeam", name: h?.name },
     awayTeam: { "@type": "SportsTeam", name: a?.name },
     organizer: { "@type": "SportsOrganization", name: "Red Star Thaliyil" },
+    superEvent: { "@type": "SportsEvent", name: "Red Star Liigassa" },
+    eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
+    url: `${process.env.NEXT_PUBLIC_SITE_URL || "https://liigassa.online"}/matches/${d.match._id}`,
   };
   return (
     <>

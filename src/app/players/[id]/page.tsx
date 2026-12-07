@@ -11,6 +11,8 @@ import { themeFor } from "@/lib/positions";
 import { ageFromDob } from "@/lib/validation/player";
 import { inr } from "@/lib/format";
 import PlayerCardClient from "./PlayerCardClient";
+import JsonLd from "@/Components/JsonLd";
+import { LEAGUE_REF, SITE_URL, abs } from "@/lib/site";
 
 export const revalidate = 120;
 
@@ -30,7 +32,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   const t = themeFor(d.p.position);
   const title = `${d.p.fullname} · ${t.label}`;
   const description = d.team ? `${d.p.fullname} signed for ${d.team.name} for ${inr(d.p.soldPrice)} in the Liigassa auction.` : `${d.p.fullname}, ${t.label} from ${d.p.place}, in the Red Star Liigassa auction pool.`;
-  return { title, description, openGraph: { title, description, images: [`/api/og/player/${id}`] }, twitter: { card: "summary_large_image", images: [`/api/og/player/${id}`] } };
+  return { title, description, alternates: { canonical: `/players/${id}` }, openGraph: { type: "profile", title, description, url: `/players/${id}`, images: [`/api/og/player/${id}`] }, twitter: { card: "summary_large_image", images: [`/api/og/player/${id}`] } };
 }
 
 export default async function PlayerPage({ params }: { params: Promise<{ id: string }> }) {
@@ -48,8 +50,22 @@ export default async function PlayerPage({ params }: { params: Promise<{ id: str
   }
   const t = themeFor(p.position);
 
+  const ld = {
+    "@context": "https://schema.org",
+    "@type": "Person",
+    "@id": `${SITE_URL}/players/${p._id}#person`,
+    name: p.fullname,
+    url: `${SITE_URL}/players/${p._id}`,
+    image: p.image && !p.image.startsWith("data:") ? abs(p.image) : undefined,
+    jobTitle: `Football ${t.label.toLowerCase()}`,
+    homeLocation: { "@type": "Place", name: p.place },
+    identifier: p.regNo ?? undefined,
+    memberOf: team ? { "@type": "SportsTeam", name: team.name, url: `${SITE_URL}/teams/${team.slug}`, sport: "Football", memberOf: LEAGUE_REF } : LEAGUE_REF,
+  };
+
   return (
     <section className="min-h-screen px-4 pt-28 pb-20 md:px-6">
+      <JsonLd data={ld} />
       <div className="mx-auto max-w-5xl">
         <Link href="/players" className="font-cond text-xs tracking-[0.3em] text-gold uppercase">← All players</Link>
         <div className="mt-4"><PlayerCardClient player={p} soldTo={team?.name ?? null} /></div>

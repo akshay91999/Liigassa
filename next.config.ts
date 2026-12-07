@@ -2,7 +2,7 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   // The share-image route reads the logo from disk; make sure it ships with the function.
-  outputFileTracingIncludes: { "/api/og/player/[id]": ["./public/Ligassalogopng.png"] },
+  outputFileTracingIncludes: { "/api/og/player/[id]": ["./public/Ligassalogopng.png"], "/opengraph-image": ["./public/Ligassalogopng.png"] },
   images: {
     remotePatterns: [{ protocol: "https", hostname: "res.cloudinary.com", pathname: "/**" }],
   },

@@ -1,12 +1,45 @@
 "use client";
 
 
-/** Renders a card element to a 2000px-wide PNG data URL. */
-export async function cardToPng(el: HTMLElement): Promise<string> {
+/** Wait for the next paint — or 80 ms when the tab is in the background (no frames are painted then). */
+export function settle(): Promise<void> {
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = () => { if (!done) { done = true; resolve(); } };
+    requestAnimationFrame(() => requestAnimationFrame(finish));
+    setTimeout(finish, 80);
+  });
+}
+
+/**
+ * Freeze a card in its finished state while it's photographed. The card's entrance animations
+ * (photo rising, name/position strips sliding in) would otherwise restart inside the snapshot
+ * at their first frame — invisible — leaving only the background in the PNG.
+ */
+async function frozen<T>(el: HTMLElement, fn: () => Promise<T>): Promise<T> {
+  el.setAttribute("data-exporting", "");
+  try {
+    // let the style change apply, and make sure every image inside (the player photo) is decoded
+    await settle();
+    await Promise.all([...el.querySelectorAll("img")].map((img) => (img.complete ? img.decode().catch(() => {}) : new Promise((r) => { img.onload = img.onerror = r; }))));
+    return await fn();
+  } finally {
+    el.removeAttribute("data-exporting");
+  }
+}
+
+/** Renders a card element to a PNG data URL, `width` pixels wide (2000 for sharing, smaller for PDFs). */
+export async function cardToPng(el: HTMLElement, width = 2000): Promise<string> {
   await document.fonts.ready;
-  const ratio = 2000 / el.getBoundingClientRect().width;
   const { toPng } = await import("html-to-image");
-  return toPng(el, { pixelRatio: ratio, cacheBust: true });
+  return frozen(el, () => toPng(el, { pixelRatio: width / el.getBoundingClientRect().width, cacheBust: true }));
+}
+
+/** Same as cardToPng but JPEG (much smaller), for embedding many cards in a PDF. */
+export async function cardToJpeg(el: HTMLElement, width = 1100): Promise<string> {
+  await document.fonts.ready;
+  const { toJpeg } = await import("html-to-image");
+  return frozen(el, () => toJpeg(el, { pixelRatio: width / el.getBoundingClientRect().width, quality: 0.86, backgroundColor: "#0b0b0b", cacheBust: true }));
 }
 
 export function downloadDataUrl(dataUrl: string, filename: string) {

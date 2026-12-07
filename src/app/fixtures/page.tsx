@@ -5,7 +5,7 @@ import TornTitle from "@/Components/ui/TornTitle";
 import { getLeagueView, type PublicMatch } from "@/lib/public/data";
 import { matchLabel } from "@/lib/league";
 
-export const metadata: Metadata = { title: "Fixtures and results", description: "Every Red Star Liigassa match: groups, knockouts, kick-off times, live scores and results." };
+export const metadata: Metadata = { title: "Fixtures and results", description: "Every Red Star Liigassa match: groups, knockouts, kick-off times, live scores and results.", alternates: { canonical: "/fixtures" } };
 export const revalidate = 30;
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {

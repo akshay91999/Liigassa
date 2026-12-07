@@ -199,6 +199,12 @@ body {
   to { transform: scale(1.02); }
 }
 
+/* Card being exported as an image: show the finished state, no entrance animations. */
+[data-exporting], [data-exporting] * {
+  animation: none !important;
+  transition: none !important;
+}
+
 /* Horizontal carousels: keep swipe/scroll, hide the bar. */
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }

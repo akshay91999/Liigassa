@@ -1,10 +1,12 @@
 import type { MetadataRoute } from "next";
-
-const BASE = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
+import { IS_INDEXABLE, SITE_URL } from "@/lib/site";
 
 export default function robots(): MetadataRoute.Robots {
+  // Vercel preview deployments: keep them out of Google entirely.
+  if (!IS_INDEXABLE) return { rules: [{ userAgent: "*", disallow: "/" }] };
   return {
-    rules: [{ userAgent: "*", allow: "/", disallow: ["/admin", "/owner", "/me", "/api/"] }],
-    sitemap: `${BASE}/sitemap.xml`,
+    rules: [{ userAgent: "*", allow: "/", disallow: ["/admin", "/owner", "/me", "/login", "/api/", "/auction/tv"] }],
+    sitemap: `${SITE_URL}/sitemap.xml`,
+    host: SITE_URL,
   };
 }

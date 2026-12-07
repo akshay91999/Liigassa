@@ -9,8 +9,8 @@ import { Button } from "@/Components/ui/primitives";
 import { CrestWatermark } from "@/Components/ui/Brand";
 import { POSITION_THEMES } from "@/lib/positions";
 import { inr } from "@/lib/api-client";
-import { downloadTablePdf } from "@/lib/pdf";
-import { ageFromDob } from "@/lib/validation/player";
+import { downloadPlayerCardsPdf } from "@/lib/cardPdf";
+import { pdfInr } from "@/lib/pdf";
 import type { PublicPlayer } from "@/lib/serialize";
 import type { PublicMatch, PublicTeam } from "@/lib/public/data";
 
@@ -18,6 +18,7 @@ export default function SquadView({ team, teams, players, matches, seasonName }:
   team: PublicTeam; teams: Record<string, PublicTeam>; players: PublicPlayer[]; matches: PublicMatch[]; seasonName: string;
 }) {
   const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState<string | null>(null);
   const spent = players.reduce((s, p) => s + (p.soldPrice ?? 0), 0);
   const played = matches.filter((m) => m.status === "ft");
   const record = played.reduce((r, m) => {
@@ -30,15 +31,17 @@ export default function SquadView({ team, teams, players, matches, seasonName }:
   async function pdf() {
     setBusy(true);
     try {
-      await downloadTablePdf({
-        title: `${team.name} squad`,
-        subtitle: `Red Star Liigassa · ${seasonName} · ${players.length} players · ${inr(spent)} spent`,
-        head: ["Player", "Position", "Age", "Place", "Price"],
-        widths: [150, 90, 40, 100, 70],
-        rows: players.map((p) => ({ image: p.image, cells: [p.fullname, p.position, String(ageFromDob(p.dob) ?? "-"), p.place, inr(p.soldPrice)] })),
+      await downloadPlayerCardsPdf({
+        players,
+        teamName: () => team.name,
+        title: `${team.name}`,
+        eyebrow: `★ ★ ★  ${seasonName} squad · Red Star Liigassa`,
+        subtitle: `${players.length} players · ${pdfInr(spent)} spent · ${pdfInr(team.purseRemaining)} purse left · W-D-L ${record.w}-${record.d}-${record.l}`,
+        crest: team.crest,
         filename: `${team.slug}-squad.pdf`,
+        onProgress: (d, t) => setProgress(`${d}/${t}`),
       });
-    } finally { setBusy(false); }
+    } finally { setBusy(false); setProgress(null); }
   }
 
   return (
@@ -65,7 +68,7 @@ export default function SquadView({ team, teams, players, matches, seasonName }:
       <section className="mx-auto max-w-7xl px-4 py-12 md:px-6">
         <div className="mb-6 flex items-center justify-between">
           <h2 className="font-display text-3xl tracking-wide uppercase">Squad</h2>
-          {players.length > 0 && <Button variant="dark" onClick={pdf} disabled={busy}><FileDown size={16} />{busy ? "Preparing…" : "Squad PDF"}</Button>}
+          {players.length > 0 && <Button variant="dark" onClick={pdf} disabled={busy}><FileDown size={16} />{busy ? (progress ? `Cards ${progress}` : "Preparing…") : "Squad PDF"}</Button>}
         </div>
         {players.length === 0 && <p className="border border-dashed border-white/15 p-8 text-center text-cream/50">The squad is built at the player auction.</p>}
         {Object.values(POSITION_THEMES).map((pt) => {

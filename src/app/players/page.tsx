@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { getPublicPlayers, getSeasonAndTeams } from "@/lib/public/data";
 import PlayersView from "./PlayersView";
 
-export const metadata: Metadata = { title: "Players", description: "Every approved player in the Red Star Liigassa auction pool, with their official auction cards." };
+export const metadata: Metadata = { title: "Players", description: "Every approved player in the Red Star Liigassa auction pool, with their official auction cards.", alternates: { canonical: "/players" } };
 export const revalidate = 60;
 
 export default async function PlayersPage() {
