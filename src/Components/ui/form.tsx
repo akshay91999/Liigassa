@@ -5,50 +5,13 @@
  * poster theme (ink surfaces, gold focus, Oswald labels). Use these instead of
  * native <select>, <input type="date">, checkboxes and window.confirm/prompt.
  */
-import {
-  createContext, forwardRef, useCallback, useContext, useId, useMemo, useRef, useState,
-  type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes,
-} from "react";
-import { AlertDialog, Checkbox as RCheckbox, Popover, Select as RSelect, Slider as RSlider } from "radix-ui";
-import { DayPicker } from "react-day-picker";
-import { CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Clock } from "lucide-react";
+import dynamic from "next/dynamic";
+import { useId, useState, type ReactNode } from "react";
+import { Checkbox as RCheckbox, Popover, Select as RSelect, Slider as RSlider } from "radix-ui";
+import { CalendarDays, Check, ChevronDown, ChevronUp, Clock } from "lucide-react";
+import { control, cx, sizes, type ControlSize } from "./controls";
 
-const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
-
-/* ───────────── field wrapper ───────────── */
-
-/** Label + control + hint/error. Wraps in <label>, so clicking the label focuses the control. */
-export function Field({ label, error, hint, children }: { label: string; error?: string; hint?: string; children: ReactNode }) {
-  return (
-    <label className="block">
-      <span className="font-cond text-[11px] tracking-[0.25em] text-muted uppercase">{label}</span>
-      <div className="mt-1">{children}</div>
-      {hint && !error && <span className="mt-1 block text-xs text-cream/40">{hint}</span>}
-      {error && <span className="mt-1 block text-xs text-[#ff8a9a]" role="alert">{error}</span>}
-    </label>
-  );
-}
-
-/* ───────────── text inputs ───────────── */
-
-const control =
-  "w-full border border-white/15 bg-ink text-cream outline-none transition placeholder:text-cream/30 " +
-  "hover:border-white/30 focus-visible:border-gold focus-visible:ring-2 focus-visible:ring-gold/25 " +
-  "disabled:cursor-not-allowed disabled:opacity-50 aria-[invalid=true]:border-[#ff8a9a]";
-const sizes = { sm: "h-8 px-2.5 text-xs", md: "h-[38px] px-3 text-sm", lg: "h-12 px-4 text-base" };
-export type ControlSize = keyof typeof sizes;
-
-export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement> & { uiSize?: ControlSize }>(
-  function Input({ className = "", uiSize = "md", ...props }, ref) {
-    return <input ref={ref} {...props} className={cx(control, sizes[uiSize], className)} />;
-  }
-);
-
-export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<HTMLTextAreaElement>>(
-  function Textarea({ className = "", ...props }, ref) {
-    return <textarea ref={ref} {...props} className={cx(control, "min-h-24 px-3 py-2 text-sm leading-relaxed", className)} />;
-  }
-);
+export { Field, Input, Textarea, type ControlSize } from "./controls";
 
 /* ───────────── select ───────────── */
 
@@ -124,51 +87,11 @@ const fromYmd = (s: string) => {
 };
 const prettyDate = (d: Date) => d.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
 
-export function Calendar({ selected, onSelect, startYear, endYear, defaultMonth }: {
-  selected?: Date; onSelect: (d: Date | undefined) => void; startYear?: number; endYear?: number; defaultMonth?: Date;
-}) {
-  const now = new Date();
-  return (
-    <DayPicker
-      mode="single"
-      selected={selected}
-      onSelect={onSelect}
-      defaultMonth={selected ?? defaultMonth}
-      captionLayout="dropdown"
-      startMonth={new Date(startYear ?? now.getFullYear() - 5, 0)}
-      endMonth={new Date(endYear ?? now.getFullYear() + 3, 11)}
-      showOutsideDays
-      weekStartsOn={1}
-      components={{
-        Chevron: ({ orientation }) => (orientation === "left" ? <ChevronLeft size={16} /> : orientation === "right" ? <ChevronRight size={16} /> : <ChevronDown size={14} />),
-      }}
-      classNames={{
-        root: "lg-cal p-3 text-cream",
-        months: "relative",
-        month: "space-y-2",
-        month_caption: "flex h-9 items-center justify-center",
-        caption_label: "flex items-center gap-1 font-display text-sm tracking-wider uppercase",
-        dropdowns: "flex items-center gap-2 font-cond text-sm tracking-wider uppercase",
-        dropdown_root: "relative inline-flex items-center gap-1 border border-white/15 px-2 py-1 hover:border-gold",
-        dropdown: "absolute inset-0 cursor-pointer opacity-0",
-        nav: "absolute inset-x-0 top-0 flex h-9 items-center justify-between",
-        button_previous: "grid h-8 w-8 place-items-center text-gold hover:bg-white/10 disabled:opacity-30",
-        button_next: "grid h-8 w-8 place-items-center text-gold hover:bg-white/10 disabled:opacity-30",
-        month_grid: "w-full border-collapse",
-        weekdays: "flex",
-        weekday: "w-9 py-1 text-center font-cond text-[10px] tracking-[0.15em] text-cream/40 uppercase",
-        week: "flex",
-        day: "h-9 w-9 p-0 text-center text-sm",
-        day_button: "h-9 w-9 cursor-pointer outline-none transition hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-gold",
-        today: "font-bold text-gold",
-        selected: "[&>button]:bg-crimson [&>button]:text-white [&>button]:hover:bg-crimson",
-        outside: "text-cream/25",
-        disabled: "opacity-30",
-        hidden: "invisible",
-      }}
-    />
-  );
-}
+/** Month calendar; the date library downloads only when a picker is opened. */
+export const Calendar = dynamic(() => import("./CalendarImpl"), {
+  ssr: false,
+  loading: () => <div className="skel h-[318px] w-[290px]" aria-label="Loading calendar" />,
+});
 
 function PickerShell({ open, setOpen, trigger, children }: { open: boolean; setOpen: (o: boolean) => void; trigger: ReactNode; children: ReactNode }) {
   return (
@@ -296,83 +219,6 @@ export function Slider({ label, value, min, max, step, onValueChange, format }: 
   );
 }
 
-/* ───────────── confirm / prompt dialogs ───────────── */
+/* ───────────── confirm / prompt dialogs (re-exported) ───────────── */
 
-interface ConfirmOpts { title: string; message?: ReactNode; confirmLabel?: string; cancelLabel?: string; tone?: "danger" | "primary" }
-interface PromptOpts extends ConfirmOpts { placeholder?: string; defaultValue?: string; inputType?: string; /** If set, the user must type exactly this to continue. */ requireText?: string; multiline?: boolean }
-interface DialogApi {
-  confirm: (o: ConfirmOpts) => Promise<boolean>;
-  prompt: (o: PromptOpts) => Promise<string | null>;
-}
-
-const DialogCtx = createContext<DialogApi | null>(null);
-
-/** Themed replacements for window.confirm / window.prompt. */
-export function useDialog(): DialogApi {
-  const ctx = useContext(DialogCtx);
-  if (!ctx) throw new Error("useDialog must be used inside <DialogProvider>");
-  return ctx;
-}
-
-type Pending = { kind: "confirm"; opts: ConfirmOpts; resolve: (v: boolean) => void } | { kind: "prompt"; opts: PromptOpts; resolve: (v: string | null) => void };
-
-export function DialogProvider({ children }: { children: ReactNode }) {
-  const [pending, setPending] = useState<Pending | null>(null);
-  const [text, setText] = useState("");
-  const settled = useRef(false);
-
-  const confirm = useCallback((opts: ConfirmOpts) => new Promise<boolean>((resolve) => { settled.current = false; setPending({ kind: "confirm", opts, resolve }); }), []);
-  const prompt = useCallback((opts: PromptOpts) => new Promise<string | null>((resolve) => { settled.current = false; setText(opts.defaultValue ?? ""); setPending({ kind: "prompt", opts, resolve }); }), []);
-  const api = useMemo(() => ({ confirm, prompt }), [confirm, prompt]);
-
-  const close = (ok: boolean) => {
-    if (!pending || settled.current) return;
-    settled.current = true;
-    if (pending.kind === "confirm") pending.resolve(ok);
-    else pending.resolve(ok ? text : null);
-    setPending(null);
-  };
-
-  const o = pending?.opts;
-  const needs = pending?.kind === "prompt" ? (pending.opts as PromptOpts).requireText : undefined;
-  const blocked = !!needs && text !== needs;
-
-  return (
-    <DialogCtx.Provider value={api}>
-      {children}
-      <AlertDialog.Root open={!!pending} onOpenChange={(v) => { if (!v) close(false); }}>
-        <AlertDialog.Portal>
-          <AlertDialog.Overlay className="fixed inset-0 z-[300] bg-ink/80 backdrop-blur-sm data-[state=open]:animate-[lgFade_.15s_ease-out]" />
-          <AlertDialog.Content
-            className="fixed top-1/2 left-1/2 z-[301] w-[min(92vw,460px)] -translate-x-1/2 -translate-y-1/2 border border-white/10 bg-ink-2 p-6 shadow-2xl outline-none data-[state=open]:animate-[lgPop_.15s_ease-out]"
-            onKeyDown={(e) => { if (e.key === "Enter" && pending?.kind === "prompt" && !(o as PromptOpts).multiline && !blocked) { e.preventDefault(); close(true); } }}
-          >
-            <span className={cx("absolute inset-x-0 top-0 h-1", o?.tone === "danger" ? "bg-crimson" : "bg-gradient-to-r from-crimson via-gold to-crimson")} />
-            <AlertDialog.Title className="font-display text-xl tracking-wide uppercase">{o?.title}</AlertDialog.Title>
-            {o?.message ? <AlertDialog.Description asChild><div className="mt-2 text-sm leading-relaxed whitespace-pre-line text-cream/70">{o.message}</div></AlertDialog.Description> : <AlertDialog.Description className="sr-only">{o?.title}</AlertDialog.Description>}
-            {pending?.kind === "prompt" && (
-              <div className="mt-4">
-                {(o as PromptOpts).multiline
-                  ? <Textarea autoFocus value={text} onChange={(e) => setText(e.target.value)} placeholder={(o as PromptOpts).placeholder} />
-                  : <Input autoFocus type={(o as PromptOpts).inputType ?? "text"} value={text} onChange={(e) => setText(e.target.value)} placeholder={(o as PromptOpts).placeholder ?? (needs ? `Type ${needs}` : undefined)} />}
-              </div>
-            )}
-            <div className="mt-6 flex justify-end gap-2">
-              <AlertDialog.Cancel asChild>
-                <button type="button" className="border border-white/20 px-4 py-2 font-cond text-xs tracking-[0.15em] uppercase hover:border-white/50">{o?.cancelLabel ?? "Cancel"}</button>
-              </AlertDialog.Cancel>
-              <button
-                type="button"
-                disabled={blocked}
-                onClick={() => close(true)}
-                className={cx("px-4 py-2 font-cond text-xs tracking-[0.15em] uppercase transition disabled:cursor-not-allowed disabled:opacity-40", o?.tone === "danger" ? "bg-crimson text-white hover:bg-[#e0213f]" : "bg-gold text-ink hover:bg-[#f3c868]")}
-              >
-                {o?.confirmLabel ?? "Confirm"}
-              </button>
-            </div>
-          </AlertDialog.Content>
-        </AlertDialog.Portal>
-      </AlertDialog.Root>
-    </DialogCtx.Provider>
-  );
-}
+export { DialogProvider, useDialog } from "./dialog";

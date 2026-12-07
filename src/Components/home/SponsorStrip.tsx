@@ -1,4 +1,5 @@
 /* eslint-disable @next/next/no-img-element -- sponsor logos come from any host and are small */
+import { cld } from "@/lib/img";
 
 interface Sponsor { name: string; logo: string; url: string | null; tier: string }
 
@@ -12,7 +13,7 @@ function Tile({ s }: { s: Sponsor }) {
   const body = (
     <figure className="group flex w-40 flex-col items-center gap-3 md:w-44">
       <div className={`relative w-full overflow-hidden border bg-cream/[0.97] shadow-[0_8px_24px_-12px_rgb(0_0_0/0.8)] transition group-hover:-translate-y-1 ${big ? "h-28 border-gold" : "h-24 border-white/10"}`}>
-        <img src={s.logo} alt={s.name} loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-contain p-2.5" />
+        <img src={cld(s.logo, 360)} alt={s.name} loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-contain p-2.5" />
       </div>
       <figcaption className="text-center leading-tight">
         <span className="block font-cond text-sm tracking-[0.12em] text-cream uppercase">{s.name}</span>

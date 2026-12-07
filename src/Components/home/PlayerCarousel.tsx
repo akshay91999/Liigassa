@@ -124,7 +124,7 @@ export default function PlayerCarousel({ players, total, teamName }: {
               aria-label={`${i + 1} of ${players.length}: ${p.fullname}`}
             >
               <Link href={`/players/${p._id}`} className="block" aria-label={`Open ${p.fullname}'s profile`}>
-                <AuctionCard player={p} state={p.status === "sold" ? "sold" : "approved"} soldTo={teamName(p.teamId)} animate={false} />
+                <AuctionCard player={p} state={p.status === "sold" ? "sold" : "approved"} soldTo={teamName(p.teamId)} animate={false} photo="thumb" priority={i < 3} />
               </Link>
             </motion.div>
           ))}

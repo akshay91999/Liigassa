@@ -1,6 +1,7 @@
 "use client";
 
 import { readJson } from "@/lib/api-client";
+import { cld } from "@/lib/img";
 import { matchLabel } from "@/lib/league";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -133,7 +134,7 @@ export default function MatchCentre({ initial, teams }: { initial: PublicMatch; 
               <p className="font-cond text-[11px] tracking-[0.3em] text-gold uppercase">★ Player of the match</p>
               <div className="mt-2 flex items-end gap-3">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={motm.image} alt="" className="h-28 w-auto object-contain" />
+                <img src={cld(motm.image, 300)} alt="" loading="lazy" className="h-28 w-auto object-contain" />
                 <p className="font-display text-2xl uppercase">{motm.fullname}</p>
               </div>
             </div>

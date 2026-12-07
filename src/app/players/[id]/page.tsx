@@ -8,7 +8,7 @@ import { Team } from "@/models/League";
 import { publicPlayer } from "@/lib/serialize";
 import { getLeaders } from "@/lib/public/data";
 import { themeFor } from "@/lib/positions";
-import { ageFromDob } from "@/lib/validation/player";
+import { ageFromDob } from "@/lib/age";
 import { inr } from "@/lib/format";
 import PlayerCardClient from "./PlayerCardClient";
 import JsonLd from "@/Components/JsonLd";

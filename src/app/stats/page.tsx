@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { cld } from "@/lib/img";
 import TornTitle from "@/Components/ui/TornTitle";
 import Link from "next/link";
 import { getFullStats, getLeaders, getSeasonAndTeams } from "@/lib/public/data";
@@ -52,7 +53,7 @@ export default async function StatsPage() {
                 <div className="relative flex h-40 items-end overflow-hidden p-4" style={{ background: `radial-gradient(80% 100% at 80% 100%, ${b.color}44, transparent)` }}>
                   {top && (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={top.image} alt="" className="absolute right-2 bottom-0 h-[150px] w-auto object-contain" />
+                    <img src={cld(top.image, 360)} alt="" loading="lazy" className="absolute right-2 bottom-0 h-[150px] w-auto object-contain" />
                   )}
                   <div className="relative">
                     <p className="font-cond text-[11px] tracking-[0.3em] uppercase" style={{ color: b.color }}>★ {b.title}</p>
