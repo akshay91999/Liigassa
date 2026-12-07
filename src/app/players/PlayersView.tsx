@@ -9,10 +9,8 @@ import { Button } from "@/Components/ui/primitives";
 import { useToast } from "@/Components/ui/Toast";
 import { Input, Select } from "@/Components/ui/form";
 import { POSITION_THEMES } from "@/lib/positions";
-import { ageFromDob } from "@/lib/validation/player";
-import { downloadTablePdf } from "@/lib/pdf";
+import { downloadPlayerCardsPdf } from "@/lib/cardPdf";
 import { cardFilename, cardToPng, downloadDataUrl } from "@/lib/cardExport";
-import { inr } from "@/lib/api-client";
 import type { PublicPlayer } from "@/lib/serialize";
 import type { PublicTeam } from "@/lib/public/data";
 
@@ -28,6 +26,7 @@ export default function PlayersView({ players, teams }: { players: PublicPlayer[
   const [team, setTeam] = useState("");
   const [open, setOpen] = useState<PublicPlayer | null>(null);
   const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState<string | null>(null);
   const openRef = useRef<HTMLDivElement>(null);
   const teamNames = useMemo(() => new Map(teams.map((t) => [t._id, t.name])), [teams]);
   const teamName = (id: string | null) => (id && teamNames.get(id)) || null;
@@ -65,15 +64,16 @@ export default function PlayersView({ players, teams }: { players: PublicPlayer[
   async function pdf() {
     setBusy(true);
     try {
-      await downloadTablePdf({
-        title: "Liigassa player list",
-        head: ["Player", "Position", "Age", "Place", "Team / price"],
-        widths: [150, 85, 40, 95, 110],
-        rows: list.map((p) => ({ image: p.image, cells: [`${p.fullname}\n${p.regNo ?? ""}`, p.position, String(ageFromDob(p.dob) ?? "-"), p.place, p.status === "sold" ? `${teamName(p.teamId)} · ${inr(p.soldPrice)}` : `Base ${inr(p.basePrice)}`] })),
-        filename: "liigassa-players.pdf",
+      await downloadPlayerCardsPdf({
+        players: list,
+        teamName,
+        title: filtered ? "Players (filtered)" : "The player pool",
+        subtitle: `${list.length} official auction card${list.length === 1 ? "" : "s"} · ${new Date().toLocaleDateString("en-IN", { dateStyle: "medium" })}`,
+        filename: `liigassa-players-${new Date().toISOString().slice(0, 10)}.pdf`,
+        onProgress: (d, t) => setProgress(`${d}/${t}`),
       });
     } catch { toast("Couldn't create the PDF. Try again.", "error"); }
-    finally { setBusy(false); }
+    finally { setBusy(false); setProgress(null); }
   }
 
   const reset = () => { setQ(""); setPos(""); setPlace(""); setStatus(""); setTeam(""); };
@@ -106,7 +106,7 @@ export default function PlayersView({ players, teams }: { players: PublicPlayer[
           <Select value={team} onValueChange={setTeam} aria-label="Team" className="!bg-ink-2" options={[{ value: "", label: "All teams" }, ...teams.map((t) => ({ value: t._id, label: t.name }))]} />
           <div className="flex gap-2">
             {filtered && <button onClick={reset} className="border border-white/15 px-3 font-cond text-xs tracking-wider uppercase hover:border-white/40">Reset</button>}
-            <Button variant="dark" onClick={pdf} disabled={busy || list.length === 0} className="!px-4 !py-2.5"><FileDown size={15} />{busy ? "…" : `PDF (${list.length})`}</Button>
+            <Button variant="dark" onClick={pdf} disabled={busy || list.length === 0} className="!px-4 !py-2.5"><FileDown size={15} />{busy ? (progress ? `Cards ${progress}` : "Preparing…") : `PDF (${list.length})`}</Button>
           </div>
         </div>
 

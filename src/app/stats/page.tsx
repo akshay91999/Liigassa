@@ -5,7 +5,7 @@ import { getFullStats, getLeaders, getSeasonAndTeams } from "@/lib/public/data";
 import { PageActions, StatsPdfButton } from "@/Components/league/PdfButtons";
 import { themeFor } from "@/lib/positions";
 
-export const metadata: Metadata = { title: "Stats", description: "Golden boot, playmaker, golden glove and more from Red Star Liigassa." };
+export const metadata: Metadata = { title: "Stats", description: "Golden boot, playmaker, golden glove and more from Red Star Liigassa.", alternates: { canonical: "/stats" } };
 export const revalidate = 60;
 
 const BOARDS = [

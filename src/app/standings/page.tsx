@@ -4,7 +4,7 @@ import { PageActions, StandingsPdfButton } from "@/Components/league/PdfButtons"
 import TornTitle from "@/Components/ui/TornTitle";
 import { getLeagueView } from "@/lib/public/data";
 
-export const metadata: Metadata = { title: "Standings", description: "Red Star Liigassa group tables and league standings." };
+export const metadata: Metadata = { title: "Standings", description: "Red Star Liigassa group tables and league standings.", alternates: { canonical: "/standings" } };
 export const revalidate = 30;
 
 export default async function StandingsPage() {

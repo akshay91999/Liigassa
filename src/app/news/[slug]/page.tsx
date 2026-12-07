@@ -4,6 +4,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connectDB } from "@/lib/mongodb";
 import { News } from "@/models/Content";
+import JsonLd from "@/Components/JsonLd";
+import { LEAGUE_REF, SITE_URL, abs } from "@/lib/site";
 
 export const revalidate = 300;
 
@@ -15,15 +17,33 @@ async function load(slug: string) {
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const p = await load((await params).slug).catch(() => null);
   if (!p) return {};
-  return { title: p.title, description: p.excerpt, openGraph: { type: "article", title: p.title, description: p.excerpt, images: p.cover ? [p.cover] : undefined } };
+  return {
+    title: p.title,
+    description: p.excerpt,
+    alternates: { canonical: `/news/${p.slug}` },
+    openGraph: { type: "article", title: p.title, description: p.excerpt, url: `/news/${p.slug}`, publishedTime: p.publishedAt?.toISOString(), images: p.cover ? [p.cover] : undefined },
+  };
 }
 
 export default async function NewsPost({ params }: { params: Promise<{ slug: string }> }) {
   const p = await load((await params).slug);
   if (!p) notFound();
   const blocks = p.body.split(/\n{2,}/).map((b) => b.trim()).filter(Boolean);
+  const ld = {
+    "@context": "https://schema.org",
+    "@type": "NewsArticle",
+    headline: p.title,
+    description: p.excerpt,
+    image: p.cover ? [abs(p.cover)] : [abs("/opengraph-image")],
+    datePublished: p.publishedAt?.toISOString(),
+    dateModified: (p as { updatedAt?: Date }).updatedAt?.toISOString() ?? p.publishedAt?.toISOString(),
+    author: { "@type": "Person", name: p.authorName || "Red Star Liigassa" },
+    publisher: LEAGUE_REF,
+    mainEntityOfPage: `${SITE_URL}/news/${p.slug}`,
+  };
   return (
     <article className="min-h-screen pb-20">
+      <JsonLd data={ld} />
       <header className="relative h-[60vh] min-h-[360px] overflow-hidden">
         {p.cover ? <Image src={p.cover} alt="" fill priority sizes="100vw" className="object-cover" /> : <div className="crumple absolute inset-0 bg-crimson-deep" />}
         <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/50 to-transparent" />

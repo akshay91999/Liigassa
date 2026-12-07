@@ -7,6 +7,7 @@ export const metadata: Metadata = {
     title: "Liigassa player auction · LIVE",
     description: "Watch every bid and signing live.",
   },
+  alternates: { canonical: "/auction" },
 };
 
 export default function AuctionLayout({ children }: { children: React.ReactNode }) {

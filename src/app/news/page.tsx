@@ -5,7 +5,7 @@ import { connectDB } from "@/lib/mongodb";
 import { News } from "@/models/Content";
 import TornTitle from "@/Components/ui/TornTitle";
 
-export const metadata: Metadata = { title: "News", description: "Match reports, auction recaps and announcements from Red Star Liigassa." };
+export const metadata: Metadata = { title: "News", description: "Match reports, auction recaps and announcements from Red Star Liigassa.", alternates: { canonical: "/news" } };
 export const revalidate = 120;
 
 export default async function NewsPage() {

@@ -3,7 +3,7 @@ import { connectDB } from "@/lib/mongodb";
 import { Album } from "@/models/Content";
 import GalleryView, { type GalleryAlbum } from "./GalleryView";
 
-export const metadata: Metadata = { title: "Gallery", description: "Photos from Red Star Liigassa matchdays, auctions and finals." };
+export const metadata: Metadata = { title: "Gallery", description: "Photos from Red Star Liigassa matchdays, auctions and finals.", alternates: { canonical: "/gallery" } };
 export const revalidate = 300;
 
 /** Shown only if the database is unreachable (the same photos are seeded as the "Season 1" album). */
