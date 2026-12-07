@@ -22,10 +22,15 @@ export function cardPhotoPrompt(opts: { kitColor: string; kitColorName: string; 
     "Edit this photo of a real amateur footballer for their official league player card.",
     "IDENTITY: keep this exact person. Do not change the face, facial features, skin tone, hairstyle, facial hair, glasses, age or body build. The face must stay recognisably the same person.",
     `OUTFIT: dress them in a short-sleeved football ${opts.goalkeeper ? "goalkeeper " : ""}jersey, ${opts.kitColorName} (${opts.kitColor}) with ${opts.trim} trim on the collar and sleeves, matching shorts.`,
+    opts.goalkeeper
+      ? "GLOVES: they are a goalkeeper, so they MUST wear a pair of goalkeeper gloves on both hands (padded, matching the kit colour with black or white detailing, no brand logos). Both gloved hands must be clearly visible."
+      : "",
     "The jersey must have NO text, NO numbers, NO badges, NO brand logos and NO sponsor names.",
-    "POSE: standing, body turned slightly, facing the camera, confident athletic pose (arms crossed or hands on hips), framed from just above the head down to the thighs, head near the top of the frame.",
+    opts.goalkeeper
+      ? "POSE: standing, body turned slightly, facing the camera, confident goalkeeper pose with arms crossed so both gloves show (or gloved hands clapped together at chest height), framed from just above the head down to the thighs, head near the top of the frame."
+      : "POSE: standing, body turned slightly, facing the camera, confident athletic pose (arms crossed or hands on hips), framed from just above the head down to the thighs, head near the top of the frame.",
     "BACKGROUND: plain, flat, light grey studio background with no shadows on it, nothing else in the frame.",
-    "LIGHTING: soft, even studio lighting. Photorealistic, sharp, natural skin texture. No filters, no cartoon style, no added accessories.",
+    `LIGHTING: soft, even studio lighting. Photorealistic, sharp, natural skin texture. No filters, no cartoon style, no other accessories${opts.goalkeeper ? " besides the gloves" : ""}.`,
     "FORMAT: portrait orientation, 4:5.",
     opts.teamName ? `This is their kit for ${opts.teamName}, but do not write the team name anywhere.` : "",
   ].filter(Boolean).join("\n");
